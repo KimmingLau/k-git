@@ -1,0 +1,11 @@
+.vscode/**
+.vscode-test/**
+node_modules/**
+webview-ui/node_modules/**
+webview-ui/src/**
+out/**
+src/**
+*.vsix
+.gitignore
+**/*.map
+webview-ui/vite.config.ts

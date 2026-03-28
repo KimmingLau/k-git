@@ -1,0 +1,171 @@
+{
+  "name": "vscode-k-git",
+  "displayName": "K-Git",
+  "description": "Enhanced Git experience for VSCode – K-Git: Git Log graph, visual branch management, 3-way merge editor",
+  "version": "0.1.0",
+  "publisher": "git-plus",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["SCM Providers", "Other"],
+  "activationEvents": [
+    "workspaceContains:.git"
+  ],
+  "main": "./dist/extension.js",
+  "icon": "media/icon.png",
+  "contributes": {
+    "commands": [
+      {
+        "command": "git-plus.showLog",
+        "title": "K-Git: Show Git Log",
+        "icon": "$(git-commit)"
+      },
+      {
+        "command": "git-plus.openCommit",
+        "title": "K-Git: Open Commit Panel",
+        "icon": "$(git-pull-request)"
+      },
+      {
+        "command": "git-plus.openMerge",
+        "title": "K-Git: Open Merge Editor",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "git-plus.refreshBranches",
+        "title": "K-Git: Refresh Branches",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "git-plus.checkoutBranch",
+        "title": "Checkout Branch"
+      },
+      {
+        "command": "git-plus.createBranch",
+        "title": "Create Branch from Here"
+      },
+      {
+        "command": "git-plus.deleteBranch",
+        "title": "Delete Branch"
+      },
+      {
+        "command": "git-plus.mergeBranch",
+        "title": "Merge into Current"
+      },
+      {
+        "command": "git-plus.rebaseBranch",
+        "title": "Rebase onto This"
+      },
+      {
+        "command": "git-plus.pushBranch",
+        "title": "Push Branch"
+      },
+      {
+        "command": "git-plus.pullBranch",
+        "title": "Pull Branch"
+      },
+      {
+        "command": "git-plus.fetchAll",
+        "title": "Fetch All"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "git-plus",
+          "title": "K-Git",
+          "icon": "media/git-plus.svg"
+        }
+      ],
+      "panel": [
+        {
+          "id": "git-plus-log",
+          "title": "Git Log",
+          "icon": "media/git-plus.svg"
+        }
+      ]
+    },
+    "views": {
+      "git-plus": [
+        {
+          "id": "git-plus.sidebarView",
+          "name": "K-Git",
+          "type": "webview"
+        }
+      ],
+      "git-plus-log": [
+        {
+          "id": "git-plus.logView",
+          "name": "Git Log",
+          "type": "webview"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "git-plus.refreshBranches",
+          "when": "view == git-plus.sidebarView",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": []
+    },
+    "keybindings": [
+      {
+        "command": "git-plus.showLog",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l"
+      },
+      {
+        "command": "git-plus.openCommit",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k"
+      }
+    ],
+    "configuration": {
+      "title": "K-Git",
+      "properties": {
+        "git-plus.maxLogEntries": {
+          "type": "number",
+          "default": 1000,
+          "description": "Maximum number of commits to show in Git Log"
+        },
+        "git-plus.showAllBranches": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show all branches in Git Log"
+        },
+        "git-plus.graphColors": {
+          "type": "array",
+          "default": ["#6f9de8", "#e8a36f", "#6fe8a3", "#e86f9d", "#a36fe8", "#e8e86f"],
+          "description": "Colors for branch lanes in Git Log graph"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "npm run build:extension && npm run build:webview",
+    "build:extension": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
+    "build:webview": "cd webview-ui && npm run build",
+    "watch": "concurrently \"npm run watch:extension\" \"npm run watch:webview\"",
+    "watch:extension": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap --watch",
+    "watch:webview": "cd webview-ui && npm run dev",
+    "package": "vsce package",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "concurrently": "^8.0.0",
+    "esbuild": "^0.20.0",
+    "eslint": "^8.0.0",
+    "typescript": "^5.3.0",
+    "@vscode/vsce": "^2.22.0"
+  },
+  "dependencies": {
+    "simple-git": "^3.22.0"
+  }
+}

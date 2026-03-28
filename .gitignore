@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+out/
+
+# Packaged extension (local builds)
+*.vsix
+
+# VS Code extension test runner
+.vscode-test/
+
+# OS / editor
+.DS_Store
+.vscode/
+
+# Logs & coverage
+*.log
+coverage/
