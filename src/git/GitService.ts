@@ -205,10 +205,16 @@ export class GitService {
       const working = line[1] as FileStatus;
       const filePath = line.slice(3).trim();
 
+      // Conflict codes: UU, AA, DD, AU, UA, DU, UD
+      const conflict = index === 'U' || working === 'U'
+        || (index === 'A' && working === 'A')
+        || (index === 'D' && working === 'D');
+
       return {
         path: filePath,
-        staged: index !== ' ' && index !== '?',
-        unstaged: working !== ' ',
+        staged: !conflict && index !== ' ' && index !== '?',
+        unstaged: !conflict && working !== ' ',
+        conflict,
         index,
         working,
       };
@@ -254,21 +260,53 @@ export class GitService {
   async getMergeConflict(filePath: string): Promise<MergeConflict> {
     const fs = await import('fs/promises');
     const path = await import('path');
-    const fullPath = path.join(this.repoPath, filePath);
+    const { spawnSync } = await import('child_process');
 
-    const [content, baseResult] = await Promise.all([
-      fs.readFile(fullPath, 'utf-8'),
+    // 从 git 索引读取三个版本（不依赖磁盘文件，磁盘文件可能已被其他工具修改）
+    const [baseResult, oursResult, theirsResult, currentBranch] = await Promise.all([
       this.git.raw(['show', `:1:${filePath}`]).catch(() => ''),
+      this.git.raw(['show', `:2:${filePath}`]).catch(() => ''),
+      this.git.raw(['show', `:3:${filePath}`]).catch(() => ''),
+      this.git.revparse(['--abbrev-ref', 'HEAD']).catch(() => 'HEAD'),
     ]);
 
-    const oursResult = await this.git.raw(['show', `:2:${filePath}`]).catch(() => '');
-    const theirsResult = await this.git.raw(['show', `:3:${filePath}`]).catch(() => '');
+    // 获取被合并的分支名（从 MERGE_MSG 中提取）
+    const mergeMsgPath = path.join(this.repoPath, '.git', 'MERGE_MSG');
+    const mergeMsg = await fs.readFile(mergeMsgPath, 'utf-8').catch(() => '');
+    const theirsBranchMatch = mergeMsg.match(/Merge branch '([^']+)'/);
+    const theirsBranch = theirsBranchMatch ? theirsBranchMatch[1] : 'incoming';
+    const branchName = currentBranch.trim() || 'HEAD';
+
+    // 用 git merge-file --stdout 从三个版本重新生成带冲突标记的内容
+    const tmpDir = pathLib.join(os.tmpdir(), `kgit-merge-${Date.now()}`);
+    await fs.mkdir(tmpDir, { recursive: true });
+    const oursFile = pathLib.join(tmpDir, 'ours');
+    const baseFile = pathLib.join(tmpDir, 'base');
+    const theirsFile = pathLib.join(tmpDir, 'theirs');
+    await Promise.all([
+      fs.writeFile(oursFile, oursResult),
+      fs.writeFile(baseFile, baseResult),
+      fs.writeFile(theirsFile, theirsResult),
+    ]);
+
+    const mergeResult = spawnSync('git', [
+      'merge-file', '--stdout',
+      '-L', branchName, '-L', 'base', '-L', theirsBranch,
+      oursFile, baseFile, theirsFile,
+    ], { encoding: 'utf-8' });
+    const raw = (mergeResult.stdout ?? '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n');
+
+    // 清理临时文件
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
 
     return {
       path: filePath,
       ours: oursResult,
       base: baseResult,
       theirs: theirsResult,
+      raw,
     };
   }
 
@@ -311,6 +349,18 @@ export class GitService {
     await this.git.raw(['revert', '--no-commit', hash]);
   }
 
+  async resetToCommit(hash: string, mode: 'soft' | 'mixed' | 'hard' | 'keep'): Promise<void> {
+    await this.git.raw(['reset', `--${mode}`, hash]);
+  }
+
+  async createTag(name: string, hash: string): Promise<void> {
+    await this.git.raw(['tag', name, hash]);
+  }
+
+  async createBranchAt(name: string, hash: string): Promise<void> {
+    await this.git.raw(['checkout', '-b', name, hash]);
+  }
+
   async stageFile(filePath: string): Promise<void> {
     await this.git.add(filePath);
   }
@@ -349,6 +399,46 @@ export class GitService {
     if (branch) args.push(branch);
     if (force) args.push('--force');
     await this.git.push(args as any);
+  }
+
+  /** 获取当前分支名 */
+  async getCurrentBranch(): Promise<string> {
+    return (await this.git.revparse(['--abbrev-ref', 'HEAD'])).trim();
+  }
+
+  /** 获取分支的 upstream，若未设置则返回 undefined */
+  async getUpstream(branch: string): Promise<string | undefined> {
+    try {
+      const result = await this.git.raw([
+        'for-each-ref', '--format=%(upstream:short)',
+        `refs/heads/${branch}`,
+      ]);
+      const upstream = result.trim();
+      return upstream || undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * 提交并推送。若当前分支无 upstream，自动以 `remote/<branch>` 设置。
+   */
+  async commitAndPush(
+    message: string,
+    remote = 'origin',
+    amend = false,
+    signoff = false,
+  ): Promise<{ branch: string; setUpstream: boolean }> {
+    await this.commit(message, amend, signoff);
+    const branch = await this.getCurrentBranch();
+    const upstream = await this.getUpstream(branch);
+    if (upstream) {
+      await this.push(remote, branch);
+      return { branch, setUpstream: false };
+    } else {
+      await this.git.push([remote, branch, '--set-upstream'] as any);
+      return { branch, setUpstream: true };
+    }
   }
 
   async pull(remote = 'origin', branch?: string): Promise<void> {
@@ -404,7 +494,7 @@ export class GitService {
   }
 
   async getLastCommitMessage(): Promise<string> {
-    return (await this.git.raw(['log', '-1', '--format=%s'])).trim();
+    return (await this.git.raw(['log', '-1', '--format=%B'])).trim();
   }
 
   private async getHeadHash(): Promise<string> {

@@ -107,6 +107,12 @@ export class DiffPanel {
     return DiffPanel.currentPanel;
   }
 
+  static close() {
+    if (DiffPanel.currentPanel && !DiffPanel.currentPanel.disposed) {
+      DiffPanel.currentPanel.panel.dispose();
+    }
+  }
+
   async loadDiff(hash: string, filePath: string, isStaged: boolean): Promise<void> {
     this.currentPath = filePath;
     this.currentHash = hash;

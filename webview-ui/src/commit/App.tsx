@@ -56,12 +56,17 @@ export default function App() {
     return unsub;
   }, []);
 
+  const conflicts = files.filter(f => f.conflict);
   const staged = files.filter(f => f.staged);
-  const unstaged = files.filter(f => !f.staged);
+  const unstaged = files.filter(f => !f.staged && !f.conflict);
 
   const handleFileClick = (path: string) => {
     setSelected(path);
     postMessage({ type: 'getFileDiff', hash: 'HEAD', path });
+  };
+
+  const handleConflictFileClick = (path: string) => {
+    postMessage({ type: 'openMergeForFile', path });
   };
 
   const handleCommit = () => {
@@ -85,6 +90,18 @@ export default function App() {
           width: 260, borderRight: '1px solid var(--vscode-sideBar-border)',
           display: 'flex', flexDirection: 'column', overflow: 'hidden'
         }}>
+          {/* Conflicts */}
+          {conflicts.length > 0 && (
+            <>
+              <ConflictSectionHeader title={`Conflicts (${conflicts.length})`} />
+              <div style={{ overflowY: 'auto', flex: '0 0 auto', maxHeight: '30%' }}>
+                {conflicts.map(f => (
+                  <ConflictFileItem key={f.path} file={f} onClick={() => handleConflictFileClick(f.path)} />
+                ))}
+              </div>
+            </>
+          )}
+
           {/* Staged */}
           <SectionHeader title={`Staged (${staged.length})`} onStageAll={() => postMessage({ type: 'unstageAll' })} actionLabel="Unstage All" />
           <div style={{ overflowY: 'auto', flex: '0 0 auto', maxHeight: '40%' }}>
@@ -230,6 +247,44 @@ function FileItem({ file, selected, onClick, onToggle, staged }: {
       <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {file.path.split('/').pop()}
       </span>
+    </div>
+  );
+}
+
+function ConflictSectionHeader({ title }: { title: string }) {
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      padding: '4px 8px', background: 'rgba(241,76,76,0.15)',
+      fontSize: 11, fontWeight: 600, borderBottom: '1px solid var(--vscode-sideBar-border)',
+      userSelect: 'none', color: '#f14c4c',
+    }}>
+      <span>⚠ {title}</span>
+    </div>
+  );
+}
+
+function ConflictFileItem({ file, onClick }: { file: StatusFile; onClick: () => void }) {
+  const [hovered, setHovered] = React.useState(false);
+  return (
+    <div
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        display: 'flex', alignItems: 'center', padding: '3px 8px', cursor: 'pointer',
+        fontSize: 12, gap: 6,
+        background: hovered ? 'var(--vscode-list-hoverBackground)' : 'transparent',
+      }}
+      title="Click to open Merge Editor"
+    >
+      <span style={{ fontSize: 10, fontWeight: 'bold', color: '#f14c4c', width: 20 }}>
+        {file.index}{file.working}
+      </span>
+      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {file.path.split('/').pop()}
+      </span>
+      <span style={{ fontSize: 10, color: 'var(--vscode-descriptionForeground)' }}>merge</span>
     </div>
   );
 }

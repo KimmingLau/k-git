@@ -8,15 +8,36 @@ body {
   overflow-x: hidden;
 }
 
-#root { display: flex; flex-direction: column; }
+#root { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background, #424242); border-radius: 2px; }
 
 /* ── Section ─────────────────────────────────────────── */
-.sidebar-root { display: flex; flex-direction: column; }
+.sidebar-root { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+.commit-pane { flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; }
+.branch-pane { flex: 1; overflow-y: auto; min-height: 0; }
+
+.resize-handle {
+  height: 4px;
+  flex-shrink: 0;
+  cursor: ns-resize;
+  background: var(--vscode-sideBar-border, #3c3c3c);
+  transition: background 0.15s;
+}
+.resize-handle:hover, .resize-handle:active {
+  background: var(--vscode-focusBorder, #007fd4);
+}
+
+.file-list-area {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
 
 .section { border-bottom: 1px solid var(--vscode-sideBar-border, #3c3c3c); }
+.commit-pane > .section { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 
 .section-header {
   display: flex;
@@ -84,7 +105,14 @@ body {
 .status-A { color: #73c991; }
 .status-D { color: #f14c4c; }
 .status-R { color: #3b9fe8; }
+.status-U { color: #f14c4c; font-weight: bold; }
 .status-\? { color: var(--vscode-descriptionForeground); }
+
+.conflict-group-header {
+  color: #f14c4c;
+  background: rgba(241, 76, 76, 0.1);
+}
+.conflict-group-header:hover { background: rgba(241, 76, 76, 0.18); }
 
 /* ── Commit Form ─────────────────────────────────────── */
 .commit-form {
@@ -93,6 +121,7 @@ body {
   flex-direction: column;
   gap: 5px;
   border-top: 1px solid var(--vscode-sideBar-border);
+  flex-shrink: 0;
 }
 .checkbox-row { display: flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer; }
 .commit-input {

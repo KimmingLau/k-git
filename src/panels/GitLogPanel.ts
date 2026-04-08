@@ -100,25 +100,67 @@ export class GitLogPanel {
         }
         case 'checkout': {
           await this.gitService.checkout(msg.ref);
-          await this.sendMessage({ type: 'operationResult', success: true, message: `Checked out ${msg.ref}` });
+          vscode.window.showInformationMessage(`K-Git: 已切换到 ${msg.ref}`);
           await this.refresh();
           break;
         }
         case 'createBranch': {
           await this.gitService.createBranch(msg.name, msg.from);
-          await this.sendMessage({ type: 'operationResult', success: true, message: `Created branch ${msg.name}` });
+          vscode.window.showInformationMessage(`K-Git: 已创建分支 ${msg.name}`);
           await this.refresh();
           break;
         }
         case 'cherryPick': {
           await this.gitService.cherryPick(msg.hash);
-          await this.sendMessage({ type: 'operationResult', success: true, message: `Cherry-picked ${msg.hash.slice(0, 7)}` });
+          vscode.window.showInformationMessage(`K-Git: 已 Cherry-pick ${msg.hash.slice(0, 7)}`);
           await this.refresh();
           break;
         }
         case 'revert': {
           await this.gitService.revert(msg.hash);
-          await this.sendMessage({ type: 'operationResult', success: true, message: `Reverted ${msg.hash.slice(0, 7)}` });
+          vscode.window.showInformationMessage(`K-Git: 已 Revert ${msg.hash.slice(0, 7)}`);
+          await this.refresh();
+          break;
+        }
+        case 'showResetPicker': {
+          const items: vscode.QuickPickItem[] = [
+            { label: 'mixed', description: '（默认）保留工作区修改，清空暂存区' },
+            { label: 'soft',  description: '保留工作区与暂存区修改' },
+            { label: 'hard',  description: '丢弃所有修改，不可恢复' },
+            { label: 'keep',  description: '保留工作区修改，若有冲突则中止' },
+          ];
+          const picked = await vscode.window.showQuickPick(items, {
+            placeHolder: '选择 Reset 模式',
+            title: `Reset 当前分支到 ${msg.hash.slice(0, 7)}`,
+          });
+          if (!picked) break;
+          const mode = picked.label as 'soft' | 'mixed' | 'hard' | 'keep';
+          await this.gitService.resetToCommit(msg.hash, mode);
+          vscode.window.showInformationMessage(`K-Git: 已 Reset (${mode}) 到 ${msg.hash.slice(0, 7)}`);
+          await this.refresh();
+          break;
+        }
+        case 'showCreateBranchInput': {
+          const name = await vscode.window.showInputBox({
+            title: `新建分支（基于 ${msg.hash.slice(0, 7)}）`,
+            prompt: '输入新分支名称',
+            placeHolder: 'branch-name',
+          });
+          if (!name?.trim()) break;
+          await this.gitService.createBranchAt(name.trim(), msg.hash);
+          vscode.window.showInformationMessage(`K-Git: 已创建分支 ${name.trim()}`);
+          await this.refresh();
+          break;
+        }
+        case 'showCreateTagInput': {
+          const name = await vscode.window.showInputBox({
+            title: `新建 Tag（基于 ${msg.hash.slice(0, 7)}）`,
+            prompt: '输入 Tag 名称',
+            placeHolder: 'v1.0.0',
+          });
+          if (!name?.trim()) break;
+          await this.gitService.createTag(name.trim(), msg.hash);
+          vscode.window.showInformationMessage(`K-Git: 已创建 Tag ${name.trim()}`);
           await this.refresh();
           break;
         }

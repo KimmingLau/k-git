@@ -195,3 +195,35 @@ input:focus, select:focus {
   display: flex;
   gap: 12px;
 }
+
+/* Context menu */
+.ctx-menu {
+  background: var(--vscode-menu-background, #252526);
+  border: 1px solid var(--vscode-menu-border, #454545);
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  min-width: 220px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+.ctx-menu-title {
+  padding: 4px 12px 5px;
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--vscode-descriptionForeground);
+  border-bottom: 1px solid var(--vscode-menu-separatorBackground, #454545);
+  margin-bottom: 2px;
+  user-select: none;
+}
+.ctx-sep {
+  height: 1px;
+  background: var(--vscode-menu-separatorBackground, #454545);
+  margin: 2px 0;
+}
+.ctx-item {
+  padding: 4px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+.ctx-item.hov { background: var(--vscode-menu-selectionBackground, #094771); color: #fff; }

@@ -1,15 +1,35 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { postMessage } from '../shared/vscodeApi';
 import { useStore } from './App';
-import { StatusFile } from '../shared/types';
+import { StatusFile, ExtensionMessage } from '../shared/types';
 
 export default function CommitSection() {
-  const { files, toast, hunkSelections } = useStore();
+  const { files, toast, hunkSelections, lastCommitMessage } = useStore();
   const [msg, setMsg] = useState('');
   const [amend, setAmend] = useState(false);
+  const [prevMsg, setPrevMsg] = useState(''); // 保存 amend 前的原始消息
   const [signoff, setSignoff] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [selectedUV, setSelectedUV] = useState<Set<string>>(new Set());
+  const lastClickedIdx = useRef<number>(-1);
+
+  // 勾选 amend 时自动填充上一条 commit message
+  const toggleAmend = useCallback((checked: boolean) => {
+    setAmend(checked);
+    if (checked) {
+      setPrevMsg(msg);
+      postMessage({ type: 'getLastCommitMessage' });
+    } else {
+      setMsg(prevMsg);
+    }
+  }, [msg, prevMsg]);
+
+  // 收到 lastCommitMessage 时填充（仅 amend 模式下）
+  useEffect(() => {
+    if (amend && lastCommitMessage) {
+      setMsg(lastCommitMessage);
+    }
+  }, [lastCommitMessage]);
 
   // Context menu state
   const [ctxMenu, setCtxMenu] = useState<{
@@ -18,10 +38,11 @@ export default function CommitSection() {
   } | null>(null);
   const closeCtx = useCallback(() => setCtxMenu(null), []);
 
-  const staged    = files.filter(f => f.staged);
-  const unstaged  = files.filter(f => !f.staged && f.index !== '?' && f.working !== '?');
+  const conflicts   = files.filter(f => f.conflict);
+  const staged      = files.filter(f => f.staged);
   const unversioned = files.filter(f => f.index === '?' || f.working === '?');
-  const changes   = [...staged, ...unstaged];
+  // Preserve original order from git status — do not sort staged to top
+  const changes     = files.filter(f => !f.conflict && f.index !== '?' && f.working !== '?');
 
   // Keep selectedUV in sync: remove files that are no longer unversioned
   useEffect(() => {
@@ -40,11 +61,32 @@ export default function CommitSection() {
 
   const commitAndPush = () => {
     if (!msg.trim() || staged.length === 0) return;
-    postMessage({ type: 'commit', message: msg.trim(), amend, signoff });
-    // push will be triggered by operationResult success in SidebarProvider
-    // For now send commit; push happens after
+    postMessage({ type: 'commitAndPush', message: msg.trim(), amend, signoff });
     setMsg('');
   };
+
+  const handleFileToggle = useCallback((idx: number, file: StatusFile, shiftKey: boolean) => {
+    const isNewStaged = file.index === 'A';
+    if (shiftKey && lastClickedIdx.current >= 0) {
+      const start = Math.min(lastClickedIdx.current, idx);
+      const end   = Math.max(lastClickedIdx.current, idx);
+      const shouldStage = !file.staged;
+      changes.slice(start, end + 1).forEach(f => {
+        if (shouldStage && !f.staged) {
+          postMessage({ type: 'stageFile', path: f.path });
+        } else if (!shouldStage && f.staged) {
+          postMessage({ type: 'unstageFile', path: f.path, isNew: f.index === 'A' });
+        }
+      });
+    } else {
+      if (file.staged) {
+        postMessage({ type: 'unstageFile', path: file.path, isNew: isNewStaged });
+      } else {
+        postMessage({ type: 'stageFile', path: file.path });
+      }
+    }
+    lastClickedIdx.current = idx;
+  }, [changes]);
 
   // ── Changes header state ─────────────────────────────
   const stagedCount = staged.length;
@@ -101,43 +143,50 @@ export default function CommitSection() {
 
       {expanded && (
         <>
-          <FileGroup
-            title="Changes"
-            files={changes}
-            allChecked={changesAllChecked}
-            indeterminate={changesIndeterminate}
-            onToggleAll={toggleChangesAll}
-            showStageBtn={false}
-          >
-            {changes.map(f => (
-              <TrackedFileRow
-                key={f.path} file={f} hunkSelection={hunkSelections[f.path]}
-                onContextMenu={(x, y) => setCtxMenu({ x, y, file: f, kind: 'changes' })}
-              />
-            ))}
-          </FileGroup>
+          <div className="file-list-area">
+            {conflicts.length > 0 && (
+              <ConflictGroup files={conflicts} />
+            )}
 
-          {unversioned.length > 0 && (
             <FileGroup
-              title="Unversioned Files"
-              files={unversioned}
-              allChecked={uvAllChecked}
-              indeterminate={uvIndeterminate}
-              onToggleAll={toggleUVAll}
-              showStageBtn={true}
-              onStage={stageSelected}
-              stageDisabled={uvSelected === 0}
+              title="Changes"
+              files={changes}
+              allChecked={changesAllChecked}
+              indeterminate={changesIndeterminate}
+              onToggleAll={toggleChangesAll}
+              showStageBtn={false}
             >
-              {unversioned.map(f => (
-                <UnversionedFileRow
-                  key={f.path} file={f}
-                  checked={selectedUV.has(f.path)}
-                  onToggle={() => toggleUVFile(f.path)}
-                  onContextMenu={(x, y) => setCtxMenu({ x, y, file: f, kind: 'unversioned' })}
+              {changes.map((f, idx) => (
+                <TrackedFileRow
+                  key={f.path} file={f} idx={idx} hunkSelection={hunkSelections[f.path]}
+                  onToggle={(shiftKey) => handleFileToggle(idx, f, shiftKey)}
+                  onContextMenu={(x, y) => setCtxMenu({ x, y, file: f, kind: 'changes' })}
                 />
               ))}
             </FileGroup>
-          )}
+
+            {unversioned.length > 0 && (
+              <FileGroup
+                title="Unstaged"
+                files={unversioned}
+                allChecked={uvAllChecked}
+                indeterminate={uvIndeterminate}
+                onToggleAll={toggleUVAll}
+                showStageBtn={true}
+                onStage={stageSelected}
+                stageDisabled={uvSelected === 0}
+              >
+                {unversioned.map(f => (
+                  <UnversionedFileRow
+                    key={f.path} file={f}
+                    checked={selectedUV.has(f.path)}
+                    onToggle={() => toggleUVFile(f.path)}
+                    onContextMenu={(x, y) => setCtxMenu({ x, y, file: f, kind: 'unversioned' })}
+                  />
+                ))}
+              </FileGroup>
+            )}
+          </div>
 
           <div className="commit-form">
             <textarea
@@ -150,7 +199,7 @@ export default function CommitSection() {
             />
             <div className="commit-actions">
               <label className="checkbox-row">
-                <input type="checkbox" checked={amend} onChange={e => setAmend(e.target.checked)} />
+                <input type="checkbox" checked={amend} onChange={e => toggleAmend(e.target.checked)} />
                 <span>Amend</span>
               </label>
               <label className="checkbox-row">
@@ -275,10 +324,12 @@ function FileGroup({
 // ─── Tracked file row (Changes) ───────────────────────────────────────────────
 
 function TrackedFileRow({
-  file, hunkSelection, onContextMenu,
+  file, idx, hunkSelection, onToggle, onContextMenu,
 }: {
   file: StatusFile;
+  idx: number;
   hunkSelection?: { selected: number; total: number };
+  onToggle: (shiftKey: boolean) => void;
   onContextMenu: (x: number, y: number) => void;
 }) {
   const name = file.path.split('/').pop() ?? file.path;
@@ -313,7 +364,6 @@ function TrackedFileRow({
 
   // intent-to-add: index=' ', working='A' — 新文件已标记但未暂存内容
   const isIntentToAdd = file.index === ' ' && file.working === 'A';
-  const isNewStaged   = file.index === 'A';
   const diffHash = isIntentToAdd ? 'UNTRACKED' : (file.staged ? 'STAGED' : 'UNSTAGED');
 
   return (
@@ -328,14 +378,42 @@ function TrackedFileRow({
         onChange={() => {}}
         onClick={e => {
           e.stopPropagation();
-          if (file.staged) {
-            postMessage({ type: 'unstageFile', path: file.path, isNew: isNewStaged });
-          } else {
-            postMessage({ type: 'stageFile', path: file.path });
-          }
+          onToggle(e.shiftKey);
         }}
       />
       <span className={`status status-${statusChar}`}>{statusChar}</span>
+      <span className="file-name" title={file.path}>{name}</span>
+      {dir && <span className="file-dir">{dir}</span>}
+    </div>
+  );
+}
+
+// ─── Conflict group ───────────────────────────────────────────────────────────
+
+function ConflictGroup({ files }: { files: StatusFile[] }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div>
+      <div className="file-group-header conflict-group-header" onClick={() => setOpen(!open)}>
+        <span className="caret">{open ? '▾' : '▸'}</span>
+        <span>⚠ Conflicts</span>
+        <span className="count">{files.length} files</span>
+      </div>
+      {open && files.map(f => <ConflictFileRow key={f.path} file={f} />)}
+    </div>
+  );
+}
+
+function ConflictFileRow({ file }: { file: StatusFile }) {
+  const name = file.path.split('/').pop() ?? file.path;
+  const dir  = file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : '';
+  return (
+    <div
+      className="file-row"
+      title="Click to open Merge Editor"
+      onClick={() => postMessage({ type: 'openMergeForFile', path: file.path })}
+    >
+      <span className="status status-U">U</span>
       <span className="file-name" title={file.path}>{name}</span>
       {dir && <span className="file-dir">{dir}</span>}
     </div>

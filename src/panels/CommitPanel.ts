@@ -91,6 +91,12 @@ export class CommitPanel {
           await this.refresh();
           break;
         }
+        case 'openMergeForFile': {
+          const repoPath = vscode.workspace.workspaceFolders?.[0].uri.fsPath ?? '';
+          const { MergePanel } = await import('./MergePanel');
+          await MergePanel.createOrShow(this.extensionUri, this.gitService, repoPath, msg.path);
+          break;
+        }
         case 'commit': {
           await this.gitService.commit(msg.message, msg.amend, msg.signoff);
           await this.sendMessage({

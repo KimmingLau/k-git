@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run:*)",
+      "WebSearch",
+      "Bash(git diff:*)",
+      "Bash(xxd hello.txt)",
+      "Bash(npx tsc:*)",
+      "Bash(find /mnt/c/Users/29400/Projects/k-git/webview-ui/src -type f -name *.ts -o -name *.tsx)"
+    ]
+  }
+}

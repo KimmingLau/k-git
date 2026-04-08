@@ -8,15 +8,11 @@ export class GraphLayout {
   static assignLanes(commits: CommitNode[], colors: string[]): CommitNode[] {
     if (commits.length === 0) return commits;
 
-    // Map from hash to index for quick lookup
-    const hashIndex = new Map<string, number>();
-    commits.forEach((c, i) => hashIndex.set(c.hash, i));
-
     // Active lanes: each element is the hash of the commit "occupying" that lane
     // (the next expected commit for that branch line)
     const activeLanes: (string | null)[] = [];
 
-    const result: CommitNode[] = commits.map(commit => ({ ...commit, mergeLines: [] }));
+    const result: CommitNode[] = commits.map(commit => ({ ...commit, mergeLines: [], passThrough: [] }));
 
     for (let i = 0; i < result.length; i++) {
       const commit = result[i];
@@ -37,6 +33,34 @@ export class GraphLayout {
 
       commit.lane = lane;
       commit.laneColor = colors[lane % colors.length];
+
+      // Detect converging lanes: other lanes that also expected this commit.
+      // This happens at a common ancestor (fork point) where two branches meet.
+      for (let l = 0; l < activeLanes.length; l++) {
+        if (l !== lane && activeLanes[l] === commit.hash) {
+          commit.mergeLines.push({
+            fromLane: l,
+            toLane: lane,
+            rowIndex: i,
+            type: 'fork',
+            color: colors[l % colors.length],
+          });
+          activeLanes[l] = null;
+        }
+      }
+
+      // Compute pass-through lanes: active lanes that are not this commit's lane
+      // and not converging here (already nulled above). These draw a continuous
+      // vertical line through this row.
+      commit.passThrough = activeLanes.reduce(
+        (acc: Array<{ lane: number; color: string }>, hash, l) => {
+          if (hash !== null && l !== lane) {
+            acc.push({ lane: l, color: colors[l % colors.length] });
+          }
+          return acc;
+        },
+        []
+      );
 
       // Determine what goes in each lane after this commit
       const parents = commit.parents;
@@ -64,6 +88,7 @@ export class GraphLayout {
                 toLane: emptyLane,
                 rowIndex: i,
                 type: 'merge',
+                color: colors[lane % colors.length],
               });
             } else {
               const newLane = activeLanes.length;
@@ -73,6 +98,7 @@ export class GraphLayout {
                 toLane: newLane,
                 rowIndex: i,
                 type: 'merge',
+                color: colors[lane % colors.length],
               });
             }
           } else {
@@ -81,19 +107,18 @@ export class GraphLayout {
               toLane: existingLane,
               rowIndex: i,
               type: 'merge',
+              color: colors[lane % colors.length],
             });
           }
         }
       }
 
-      // Clean up lanes that are no longer needed
-      // (a lane is "done" when no future commit references that hash as a parent)
+      // Clean up lanes whose expected commit no longer appears in the remaining list.
+      // Keep a lane alive as long as its target hash will be processed in the future.
       for (let l = 0; l < activeLanes.length; l++) {
         if (activeLanes[l] !== null) {
-          const futureRef = commits
-            .slice(i + 1)
-            .some(c => c.parents.includes(activeLanes[l]!));
-          if (!futureRef) {
+          const willProcess = commits.slice(i + 1).some(c => c.hash === activeLanes[l]);
+          if (!willProcess) {
             activeLanes[l] = null;
           }
         }

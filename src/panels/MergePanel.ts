@@ -10,17 +10,23 @@ export class MergePanel {
   private readonly panel: vscode.WebviewPanel;
   private readonly gitService: GitService;
   private readonly repoPath: string;
+  private onAdjacentFile?: (direction: 'prev' | 'next') => void;
+  private onRefresh?: () => void;
   private disposables: vscode.Disposable[] = [];
 
   private constructor(
     panel: vscode.WebviewPanel,
     gitService: GitService,
     repoPath: string,
-    extensionUri: vscode.Uri
+    extensionUri: vscode.Uri,
+    onAdjacentFile?: (direction: 'prev' | 'next') => void,
+    onRefresh?: () => void
   ) {
     this.panel = panel;
     this.gitService = gitService;
     this.repoPath = repoPath;
+    this.onAdjacentFile = onAdjacentFile;
+    this.onRefresh = onRefresh;
 
     this.panel.webview.html = getWebviewContent(panel.webview, extensionUri, 'merge');
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
@@ -35,12 +41,16 @@ export class MergePanel {
     extensionUri: vscode.Uri,
     gitService: GitService,
     repoPath: string,
-    filePath?: string
+    filePath?: string,
+    onAdjacentFile?: (direction: 'prev' | 'next') => void,
+    onRefresh?: () => void
   ) {
     const column = vscode.ViewColumn.Active;
 
     if (MergePanel.currentPanel) {
       MergePanel.currentPanel.panel.reveal(column);
+      if (onAdjacentFile) MergePanel.currentPanel.onAdjacentFile = onAdjacentFile;
+      if (onRefresh) MergePanel.currentPanel.onRefresh = onRefresh;
       if (filePath) await MergePanel.currentPanel.loadConflict(filePath);
       return;
     }
@@ -56,12 +66,18 @@ export class MergePanel {
       }
     );
 
-    MergePanel.currentPanel = new MergePanel(panel, gitService, repoPath, extensionUri);
+    MergePanel.currentPanel = new MergePanel(panel, gitService, repoPath, extensionUri, onAdjacentFile, onRefresh);
 
     // Auto-load first conflicted file or the specified one
     const targetFile = filePath ?? (await gitService.getConflictedFiles())[0];
     if (targetFile) {
       await MergePanel.currentPanel.loadConflict(targetFile);
+    }
+  }
+
+  static close() {
+    if (MergePanel.currentPanel) {
+      MergePanel.currentPanel.panel.dispose();
     }
   }
 
@@ -86,6 +102,7 @@ export class MergePanel {
         }
         case 'markResolved': {
           await this.gitService.markResolved(msg.path);
+          this.onRefresh?.();
           await this.sendMessage({ type: 'operationResult', success: true, message: `Marked ${msg.path} as resolved` });
           // Load next conflicted file
           const remaining = await this.gitService.getConflictedFiles();
@@ -94,6 +111,27 @@ export class MergePanel {
           } else {
             await this.sendMessage({ type: 'operationResult', success: true, message: 'All conflicts resolved!' });
           }
+          break;
+        }
+        case 'applyAndContinue': {
+          const fullPath2 = path.join(this.repoPath, msg.path);
+          await fs.writeFile(fullPath2, msg.content, 'utf-8');
+          await this.gitService.markResolved(msg.path);
+          this.onRefresh?.();
+          const remaining2 = await this.gitService.getConflictedFiles();
+          if (remaining2.length > 0) {
+            if (this.onAdjacentFile) {
+              this.onAdjacentFile('next');
+            } else {
+              await this.loadConflict(remaining2[0]);
+            }
+          } else {
+            this.panel.dispose();
+          }
+          break;
+        }
+        case 'openAdjacentFileMerge': {
+          this.onAdjacentFile?.(msg.direction);
           break;
         }
       }

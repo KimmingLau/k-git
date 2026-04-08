@@ -5,6 +5,7 @@ import { GitService } from '../git/GitService';
 import { WebviewMessage, ExtensionMessage } from '../git/types';
 import { DiffContentProvider } from './DiffContentProvider';
 import { DiffPanel } from '../panels/DiffPanel';
+import { MergePanel } from '../panels/MergePanel';
 
 export class SidebarProvider implements vscode.WebviewViewProvider {
   public static readonly viewId = 'git-plus.sidebarView';
@@ -13,9 +14,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   private readonly extensionUri: vscode.Uri;
   private diffPanel?: DiffPanel;
 
-  // 缓存当前文件列表和 diff 焦点，用于相邻文件导航
+  // 缓存当前文件列表和统一导航状态
   private cachedFiles: import('../git/types').StatusFile[] = [];
-  private currentDiffPath: string = '';
+  private currentFilePath: string = '';
 
   constructor(extensionUri: vscode.Uri, gitService: GitService) {
     this.extensionUri = extensionUri;
@@ -111,8 +112,27 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         case 'unstageAll':  await this.gitService.unstageAll();          await this.refreshData(); break;
         case 'commit': {
           await this.gitService.commit(msg.message, msg.amend, msg.signoff);
-          this.send({ type: 'operationResult', success: true, message: msg.amend ? '已修改提交' : '提交成功！' });
+          vscode.window.showInformationMessage(`K-Git: ${msg.amend ? '已修改提交' : '提交成功！'}`);
           await this.refreshData();
+          break;
+        }
+        case 'commitAndPush': {
+          await vscode.window.withProgress(
+            { location: vscode.ProgressLocation.Notification, title: 'K-Git: Committing & Pushing…' },
+            async () => {
+              const { branch, setUpstream } = await this.gitService.commitAndPush(
+                msg.message, 'origin', msg.amend, msg.signoff,
+              );
+              const note = setUpstream ? `（已设置 upstream: origin/${branch}）` : '';
+              vscode.window.showInformationMessage(`K-Git: 提交并推送成功${note}`);
+            }
+          );
+          await this.refreshData();
+          break;
+        }
+        case 'getLastCommitMessage': {
+          const message = await this.gitService.getLastCommitMessage();
+          this.send({ type: 'loadLastCommitMessage', message });
           break;
         }
 
@@ -124,31 +144,43 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         }
         case 'checkout': {
           await this.gitService.checkout(msg.ref);
-          this.send({ type: 'operationResult', success: true, message: `已切换到 ${msg.ref}` });
+          vscode.window.showInformationMessage(`K-Git: 已切换到 ${msg.ref}`);
           await this.refreshData();
           break;
         }
         case 'createBranch': {
           await this.gitService.createBranch(msg.name, msg.from);
-          this.send({ type: 'operationResult', success: true, message: `已创建分支 ${msg.name}` });
+          vscode.window.showInformationMessage(`K-Git: 已创建分支 ${msg.name}`);
+          await this.refreshData();
+          break;
+        }
+        case 'showCreateBranchInputFrom': {
+          const name = await vscode.window.showInputBox({
+            title: `新建分支（基于 ${msg.from}）`,
+            prompt: '输入新分支名称',
+            placeHolder: 'branch-name',
+          });
+          if (!name?.trim()) break;
+          await this.gitService.createBranch(name.trim(), msg.from);
+          vscode.window.showInformationMessage(`K-Git: 已创建并切换到分支 ${name.trim()}`);
           await this.refreshData();
           break;
         }
         case 'deleteBranch': {
           await this.gitService.deleteBranch(msg.name, msg.force);
-          this.send({ type: 'operationResult', success: true, message: `已删除 ${msg.name}` });
+          vscode.window.showInformationMessage(`K-Git: 已删除 ${msg.name}`);
           await this.refreshData();
           break;
         }
         case 'merge': {
           await this.gitService.merge(msg.branch);
-          this.send({ type: 'operationResult', success: true, message: `已合并 ${msg.branch}` });
+          vscode.window.showInformationMessage(`K-Git: 已合并 ${msg.branch}`);
           await this.refreshData();
           break;
         }
         case 'rebase': {
           await this.gitService.rebase(msg.branch);
-          this.send({ type: 'operationResult', success: true, message: `已 rebase 到 ${msg.branch}` });
+          vscode.window.showInformationMessage(`K-Git: 已 rebase 到 ${msg.branch}`);
           await this.refreshData();
           break;
         }
@@ -157,7 +189,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             { location: vscode.ProgressLocation.Notification, title: 'K-Git: Pushing…' },
             () => this.gitService.push('origin', msg.branch)
           );
-          this.send({ type: 'operationResult', success: true, message: 'Push 成功' });
+          vscode.window.showInformationMessage(`K-Git: Push 成功`);
           await this.refreshData();
           break;
         }
@@ -166,14 +198,25 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             { location: vscode.ProgressLocation.Notification, title: 'K-Git: Pulling…' },
             () => this.gitService.pull('origin', msg.branch)
           );
-          this.send({ type: 'operationResult', success: true, message: 'Pull 成功' });
+          vscode.window.showInformationMessage(`K-Git: Pull 成功`);
           await this.refreshData();
           break;
         }
         case 'fetch': {
           await this.gitService.fetch(undefined, true);
-          this.send({ type: 'operationResult', success: true, message: 'Fetch 成功' });
+          vscode.window.showInformationMessage(`K-Git: Fetch 成功`);
           await this.refreshData();
+          break;
+        }
+
+        case 'openMergeForFile': {
+          const repoPath = vscode.workspace.workspaceFolders?.[0].uri.fsPath ?? '';
+          this.currentFilePath = msg.path;
+          await MergePanel.createOrShow(
+            this.extensionUri, this.gitService, repoPath, msg.path,
+            (dir) => this.navigateUnifiedFile(dir),
+            () => this.refreshData()
+          );
           break;
         }
 
@@ -192,7 +235,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
   /** Open diff in custom DiffPanel */
   private async openDiffInEditor(hash: string, filePath: string) {
-    this.currentDiffPath = filePath;
+    this.currentFilePath = filePath;
     if (!this.diffPanel || this.diffPanel !== DiffPanel.currentPanel) {
       this.diffPanel = DiffPanel.createOrShow(
         this.extensionUri,
@@ -206,31 +249,62 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           });
         },
         () => this.refreshData(),
-        (direction) => this.navigateAdjacentFile(direction)
+        (direction) => this.navigateUnifiedFile(direction)
       );
     }
     const isStaged = hash === 'STAGED';
     await this.diffPanel.loadDiff(hash, filePath, isStaged);
   }
 
-  /** 导航到 Changes 列表中的相邻文件 diff */
-  private async navigateAdjacentFile(direction: 'prev' | 'next') {
-    const changes = this.cachedFiles.filter(
-      f => f.staged || (f.index !== '?' && f.working !== '?')
-    );
-    if (changes.length === 0) return;
-    const idx = changes.findIndex(f => f.path === this.currentDiffPath);
+  /** 构建统一文件列表：conflicts → staged → unstaged → unversioned */
+  private buildUnifiedFileList(): { path: string; kind: 'conflict' | 'diff'; hash: string }[] {
+    const conflicts   = this.cachedFiles.filter(f => f.conflict);
+    const staged      = this.cachedFiles.filter(f => f.staged);
+    const unstaged    = this.cachedFiles.filter(f => !f.staged && !f.conflict && f.index !== '?' && f.working !== '?');
+    const unversioned = this.cachedFiles.filter(f => f.index === '?' || f.working === '?');
+
+    const diffHash = (f: import('../git/types').StatusFile) => {
+      const isIntentToAdd = f.index === ' ' && f.working === 'A';
+      if (f.index === '?' || f.working === '?' || isIntentToAdd) return 'UNTRACKED';
+      return f.staged ? 'STAGED' : 'UNSTAGED';
+    };
+
+    return [
+      ...conflicts.map(f => ({ path: f.path, kind: 'conflict' as const, hash: '' })),
+      ...staged.map(f => ({ path: f.path, kind: 'diff' as const, hash: diffHash(f) })),
+      ...unstaged.map(f => ({ path: f.path, kind: 'diff' as const, hash: diffHash(f) })),
+      ...unversioned.map(f => ({ path: f.path, kind: 'diff' as const, hash: diffHash(f) })),
+    ];
+  }
+
+  /** 统一导航：跨 conflicts / changes / unversioned 文件 */
+  private async navigateUnifiedFile(direction: 'prev' | 'next') {
+    const list = this.buildUnifiedFileList();
+    if (list.length === 0) return;
+    const idx = list.findIndex(f => f.path === this.currentFilePath);
     let nextIdx: number;
     if (direction === 'next') {
-      nextIdx = idx < 0 ? 0 : Math.min(idx + 1, changes.length - 1);
+      nextIdx = idx < 0 ? 0 : Math.min(idx + 1, list.length - 1);
     } else {
-      nextIdx = idx < 0 ? changes.length - 1 : Math.max(idx - 1, 0);
+      nextIdx = idx < 0 ? list.length - 1 : Math.max(idx - 1, 0);
     }
-    if (nextIdx === idx) return; // 已经在边界
-    const nextFile = changes[nextIdx];
-    const isIntentToAdd = nextFile.index === ' ' && nextFile.working === 'A';
-    const hash = isIntentToAdd ? 'UNTRACKED' : (nextFile.staged ? 'STAGED' : 'UNSTAGED');
-    await this.openDiffInEditor(hash, nextFile.path);
+    if (nextIdx === idx) return; // 已在边界
+
+    const next = list[nextIdx];
+    this.currentFilePath = next.path;
+
+    if (next.kind === 'conflict') {
+      DiffPanel.close();
+      const repoPath = vscode.workspace.workspaceFolders?.[0].uri.fsPath ?? '';
+      await MergePanel.createOrShow(
+        this.extensionUri, this.gitService, repoPath, next.path,
+        (dir) => this.navigateUnifiedFile(dir),
+        () => this.refreshData()
+      );
+    } else {
+      MergePanel.close();
+      await this.openDiffInEditor(next.hash, next.path);
+    }
   }
 
   /** 构造 git scheme URI，交给 VSCode 内置 git 扩展解析 */

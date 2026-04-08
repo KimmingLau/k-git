@@ -6,6 +6,7 @@ export interface SideBySideRow {
   rightContent?: string;
   rightType?: 'context' | 'added';
   isFirstOfChunk?: boolean;
+  chunkIndex?: number;
 }
 
 export interface SideBySideHunk {
@@ -79,17 +80,18 @@ function buildRows(
   const removedBuf: { content: string; ln: number }[] = [];
   const addedBuf: { content: string; ln: number }[] = [];
 
-  // true = the next change group is the first change in this hunk
-  let nextGroupIsFirst = true;
+  let chunkCounter = 0;
 
   function flushBuffers() {
     if (removedBuf.length === 0 && addedBuf.length === 0) return;
+    const currentChunkIndex = chunkCounter++;
     const maxLen = Math.max(removedBuf.length, addedBuf.length);
     for (let j = 0; j < maxLen; j++) {
       const removed = removedBuf[j];
       const added = addedBuf[j];
       const row: SideBySideRow = {
-        isFirstOfChunk: j === 0 && nextGroupIsFirst,
+        isFirstOfChunk: j === 0,
+        chunkIndex: currentChunkIndex,
       };
       if (removed) {
         row.leftLineNum = removed.ln;
@@ -105,7 +107,6 @@ function buildRows(
     }
     removedBuf.length = 0;
     addedBuf.length = 0;
-    nextGroupIsFirst = false;
   }
 
   for (const line of lines) {

@@ -192,10 +192,8 @@ body {
 /* code columns */
 .col-code {
   white-space: pre;
-  overflow-x: visible;
   padding: 0 8px;
   background: var(--vscode-editor-background, #1e1e1e);
-  min-width: 0;
 }
 .code-left  { }
 .code-right { }
@@ -240,18 +238,16 @@ body {
 
 /* ── Revert button & chunk checkbox ─────────────────────────────────────── */
 
-.revert-btn {
-  background: var(--vscode-button-secondaryBackground, #3a3d41);
-  color: var(--vscode-button-secondaryForeground, #ccc);
-  border: 1px solid var(--vscode-contrastBorder, #555);
-  border-radius: 3px;
-  padding: 0 4px;
+.revert-icon {
   cursor: pointer;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 1;
   flex-shrink: 0;
+  color: var(--vscode-editorLineNumber-foreground, #858585);
+  opacity: 0.7;
+  user-select: none;
 }
-.revert-btn:hover { background: var(--vscode-button-secondaryHoverBackground, #4a4d51); color: #fff; }
+.revert-icon:hover { opacity: 1; color: var(--vscode-errorForeground, #f14c4c); }
 
 .chunk-checkbox {
   cursor: pointer;

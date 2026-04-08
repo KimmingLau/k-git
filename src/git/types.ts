@@ -14,6 +14,7 @@ export interface CommitNode {
   lane: number;
   laneColor: string;
   mergeLines: MergeLine[];
+  passThrough: Array<{ lane: number; color: string }>;
   isHead: boolean;
 }
 
@@ -22,6 +23,7 @@ export interface MergeLine {
   toLane: number;
   rowIndex: number;
   type: 'merge' | 'fork';
+  color: string;
 }
 
 export interface GraphColumn {
@@ -67,6 +69,7 @@ export interface StatusFile {
   path: string;
   staged: boolean;
   unstaged: boolean;
+  conflict: boolean;
   index: FileStatus;
   working: FileStatus;
 }
@@ -78,6 +81,7 @@ export interface MergeConflict {
   ours: string;
   base: string;
   theirs: string;
+  raw: string; // file on disk with conflict markers (<<<<<<< / ======= / >>>>>>>)
 }
 
 // Messages from extension to webview
@@ -94,7 +98,8 @@ export type ExtensionMessage =
   | { type: 'setActiveBranch'; branch: string }
   | { type: 'loadDiff'; path: string; hash: string; raw: string; isStaged: boolean }
   | { type: 'setAllHunksSelected'; checked: boolean }
-  | { type: 'fileHunkSelection'; path: string; selectedCount: number; totalCount: number };
+  | { type: 'fileHunkSelection'; path: string; selectedCount: number; totalCount: number }
+  | { type: 'loadLastCommitMessage'; message: string };
 
 // Messages from webview to extension
 export type WebviewMessage =
@@ -112,6 +117,7 @@ export type WebviewMessage =
   | { type: 'stageAll' }
   | { type: 'unstageAll' }
   | { type: 'commit'; message: string; amend?: boolean; signoff?: boolean }
+  | { type: 'commitAndPush'; message: string; amend?: boolean; signoff?: boolean }
   | { type: 'checkout'; ref: string }
   | { type: 'createBranch'; name: string; from?: string }
   | { type: 'deleteBranch'; name: string; force?: boolean; remote?: boolean }
@@ -119,13 +125,21 @@ export type WebviewMessage =
   | { type: 'rebase'; branch: string }
   | { type: 'cherryPick'; hash: string }
   | { type: 'revert'; hash: string }
+  | { type: 'showResetPicker'; hash: string }
+  | { type: 'showCreateBranchInput'; hash: string }
+  | { type: 'showCreateBranchInputFrom'; from: string }
+  | { type: 'showCreateTagInput'; hash: string }
   | { type: 'push'; remote?: string; branch?: string; force?: boolean }
   | { type: 'pull'; remote?: string; branch?: string }
   | { type: 'fetch'; remote?: string; all?: boolean }
+  | { type: 'openMergeForFile'; path: string }
   | { type: 'saveMergeResult'; path: string; content: string }
   | { type: 'markResolved'; path: string }
   | { type: 'hunkSelectionChange'; path: string; selectedCount: number; totalCount: number }
   | { type: 'revertHunk'; path: string; hash: string; isStaged: boolean; hunkPatch: string }
   | { type: 'navigateToChange'; path: string; line: number }
   | { type: 'openInEditor'; path: string }
-  | { type: 'openAdjacentFileDiff'; direction: 'prev' | 'next' };
+  | { type: 'openAdjacentFileDiff'; direction: 'prev' | 'next' }
+  | { type: 'getLastCommitMessage' }
+  | { type: 'openAdjacentFileMerge'; direction: 'prev' | 'next' }
+  | { type: 'applyAndContinue'; path: string; content: string };

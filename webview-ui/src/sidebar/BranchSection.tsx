@@ -35,8 +35,7 @@ export default function BranchSection() {
     switch (action) {
       case 'checkout': postMessage({ type: 'checkout', ref: b.name }); break;
       case 'new-branch': {
-        const name = prompt(`从 "${b.name}" 新建分支：`);
-        if (name?.trim()) postMessage({ type: 'createBranch', name: name.trim(), from: b.name });
+        postMessage({ type: 'showCreateBranchInputFrom', from: b.name });
         break;
       }
       case 'merge':
@@ -99,6 +98,7 @@ export default function BranchSection() {
       {ctxMenu && (
         <ContextMenu
           branch={ctxMenu.branch}
+          currentBranch={branches.find(b => b.isHead)?.name ?? 'current'}
           x={ctxMenu.x}
           y={ctxMenu.y}
           onAction={doAction}
@@ -135,8 +135,8 @@ function BranchRow({ branch, onClick, onContextMenu }: {
   );
 }
 
-function ContextMenu({ branch, x, y, onAction }: {
-  branch: BranchInfo; x: number; y: number;
+function ContextMenu({ branch, currentBranch, x, y, onAction }: {
+  branch: BranchInfo; currentBranch: string; x: number; y: number;
   onAction: (a: string, b: BranchInfo) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -155,14 +155,14 @@ function ContextMenu({ branch, x, y, onAction }: {
     '---',
     { key: 'log',         label: `Show Log for "${branch.name}"` },
     '---',
-    { key: 'merge',       label: `Merge "${branch.name}" into Current` },
-    { key: 'rebase',      label: `Rebase Current onto "${branch.name}"` },
+    { key: 'merge',       label: `Merge "${branch.name}" into "${currentBranch}"` },
+    { key: 'rebase',      label: `Rebase "${currentBranch}" onto "${branch.name}"` },
     '---',
     { key: 'push',        label: `Push "${branch.name}"` },
     { key: 'pull',        label: `Pull "${branch.name}"` },
     '---',
-    { key: 'delete',       label: `Delete "${branch.name}"`,       danger: true },
-    { key: 'delete-force', label: `Force Delete "${branch.name}"`, danger: true },
+    { key: 'delete',       label: `Delete "${branch.name}"` },
+    { key: 'delete-force', label: `Force Delete "${branch.name}"` },
   ];
 
   return (

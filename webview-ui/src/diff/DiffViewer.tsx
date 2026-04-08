@@ -4,8 +4,8 @@ import './styles.css';
 
 interface DiffViewerProps {
   hunks: SideBySideHunk[];
-  selectedHunks: Set<number>;
-  onHunkToggle: (hunkId: number) => void;
+  selectedChunks: Set<string>;
+  onChunkToggle: (key: string) => void;
   onRevert: (hunkId: number, hunkPatch: string, filePath: string, hash: string, isStaged: boolean) => void;
   filePath: string;
   hash: string;
@@ -14,21 +14,76 @@ interface DiffViewerProps {
 
 export default function DiffViewer({
   hunks,
-  selectedHunks,
-  onHunkToggle,
+  selectedChunks,
+  onChunkToggle,
   onRevert,
   filePath,
   hash,
   isStaged,
 }: DiffViewerProps) {
-  function buildHunkPatch(hunk: SideBySideHunk): string {
-    const oldCount = hunk.rawLines.filter(l => l.startsWith('-') || l.startsWith(' ')).length;
-    const newCount = hunk.rawLines.filter(l => l.startsWith('+') || l.startsWith(' ')).length;
+  /** Find change chunk boundaries within a hunk's rawLines */
+  function findChunkBoundaries(rawLines: string[]): { start: number; end: number }[] {
+    const chunks: { start: number; end: number }[] = [];
+    let i = 0;
+    while (i < rawLines.length) {
+      const ch = rawLines[i]?.[0];
+      if (ch === '-' || ch === '+') {
+        const start = i;
+        while (i < rawLines.length && (rawLines[i][0] === '-' || rawLines[i][0] === '+')) i++;
+        chunks.push({ start, end: i });
+      } else {
+        i++;
+      }
+    }
+    return chunks;
+  }
+
+  /**
+   * Build a patch for a single change chunk within a hunk.
+   * Keeps the full hunk structure but flattens non-target chunks:
+   *   - other chunks' `+` lines → context (they exist in the current file)
+   *   - other chunks' `-` lines → dropped (they don't exist in the current file)
+   * This ensures the patch context matches the real file content.
+   */
+  function buildChunkPatch(hunk: SideBySideHunk, chunkIndex: number): string {
+    const boundaries = findChunkBoundaries(hunk.rawLines);
+    const target = boundaries[chunkIndex];
+    if (!target) return '';
+
+    const patchLines: string[] = [];
+    for (let i = 0; i < hunk.rawLines.length; i++) {
+      const line = hunk.rawLines[i];
+      const prefix = line?.[0];
+
+      // Skip "\ No newline at end of file" markers
+      if (prefix === '\\') continue;
+
+      const isInTarget = i >= target.start && i < target.end;
+
+      if (isInTarget) {
+        // Target chunk: keep original -/+ lines
+        patchLines.push(line);
+      } else if (prefix === '-' || prefix === '+') {
+        // Non-target chunk lines
+        if (prefix === '+') {
+          // + lines are present in the file → convert to context
+          patchLines.push(' ' + line.slice(1));
+        }
+        // - lines are NOT in the file → drop
+      } else {
+        // Context line (or empty line treated as context)
+        patchLines.push(line === '' ? ' ' : line);
+      }
+    }
+
+    const oldCount = patchLines.filter(l => (l[0] ?? ' ') === ' ' || l[0] === '-').length;
+    const newCount = patchLines.filter(l => (l[0] ?? ' ') === ' ' || l[0] === '+').length;
+
     return [
       `--- a/${filePath}`,
       `+++ b/${filePath}`,
       `@@ -${hunk.oldStart},${oldCount} +${hunk.newStart},${newCount} @@`,
-      ...hunk.rawLines,
+      ...patchLines,
       '',
     ].join('\n');
   }
@@ -71,8 +126,6 @@ export default function DiffViewer({
       </div>
 
       {hunks.map(hunk => {
-        const isSelected = selectedHunks.has(hunk.id);
-
         return (
           <React.Fragment key={hunk.id}>
             {/* Hunk header */}
@@ -99,22 +152,26 @@ export default function DiffViewer({
                   {/* Center gutter: both line numbers + action buttons on first-of-chunk */}
                   <div className="col-gutter">
                     <span className="gutter-ln gutter-ln-old">{row.leftLineNum ?? ''}</span>
-                    {row.isFirstOfChunk && (
-                      <>
-                        <button
-                          className="revert-btn"
-                          title="Revert this chunk"
-                          onClick={() => onRevert(hunk.id, buildHunkPatch(hunk), filePath, hash, isStaged)}
-                        >↩</button>
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => onHunkToggle(hunk.id)}
-                          title="Select this chunk"
-                          className="chunk-checkbox"
-                        />
-                      </>
-                    )}
+                    {row.isFirstOfChunk && row.chunkIndex != null && (() => {
+                      const chunkKey = `${hunk.id}:${row.chunkIndex}`;
+                      return (
+                        <>
+                          <span
+                            className="revert-icon"
+                            title="Revert this change"
+                            role="button"
+                            onClick={() => onRevert(hunk.id, buildChunkPatch(hunk, row.chunkIndex!), filePath, hash, isStaged)}
+                          >✕</span>
+                          <input
+                            type="checkbox"
+                            checked={selectedChunks.has(chunkKey)}
+                            onChange={() => onChunkToggle(chunkKey)}
+                            title="Select this change"
+                            className="chunk-checkbox"
+                          />
+                        </>
+                      );
+                    })()}
                     <span className="gutter-sep">│</span>
                     <span className="gutter-ln gutter-ln-new">{row.rightLineNum ?? ''}</span>
                   </div>
@@ -132,6 +189,7 @@ export default function DiffViewer({
           </React.Fragment>
         );
       })}
+
     </div>
   );
 }
