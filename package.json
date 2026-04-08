@@ -8,11 +8,14 @@
     "vscode": "^1.85.0"
   },
   "categories": ["SCM Providers", "Other"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KimmingLau/k-git"
+  },
   "activationEvents": [
     "workspaceContains:.git"
   ],
   "main": "./dist/extension.js",
-  "icon": "media/icon.png",
   "contributes": {
     "commands": [
       {
