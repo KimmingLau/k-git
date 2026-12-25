@@ -157,6 +157,35 @@ export interface MergeConflict {
   unsupported: boolean;
 }
 
+/** 改写历史时对一个提交做什么：原样保留、改说明、并入前一个提交（保留说明 / 丢掉说明）、删除 */
+export type RebaseAction = 'pick' | 'reword' | 'squash' | 'fixup' | 'drop';
+
+/** 改写历史的一步。步骤列表按从旧到新排列 */
+export interface RebaseStep {
+  hash: string;
+  action: RebaseAction;
+  /** 新的提交说明：reword 时使用；squash 时可选，不填就用这个提交原来的说明 */
+  message?: string;
+}
+
+/** 可以被改写的一个提交 */
+export interface RebaseCommit {
+  hash: string;
+  /** 提交说明的第一行 */
+  subject: string;
+  /** 完整的提交说明 */
+  message: string;
+  author: string;
+  /** 提交时间，Unix 秒 */
+  timestamp: number;
+  isMerge: boolean;
+  /** 已经在某个远程分支里（改写它之后需要强制推送） */
+  pushed: boolean;
+}
+
+/** Log 右键菜单里改写历史的操作 */
+export type HistoryAction = 'undoCommit' | 'reword' | 'fixup' | 'squashInto' | 'drop' | 'squash' | 'interactiveRebase';
+
 /** 对一个分支能做的操作 */
 export type BranchAction =
   | 'checkout' | 'newBranch' | 'rename' | 'delete'
@@ -206,6 +235,10 @@ export type ExtensionMessage =
   /** 侧边栏的分支区：分支、tag、stash，以及收藏的分支名 */
   | { type: 'loadRefs'; branches: BranchInfo[]; tags: TagInfo[]; stashes: StashInfo[]; favorites: string[] }
   | { type: 'loadMergeConflict'; conflict: MergeConflict }
+  /** 交互式 Rebase 编辑界面要显示的内容：可改写的提交和初始步骤，都按从旧到新排列 */
+  | { type: 'loadRebasePlan'; commits: RebaseCommit[]; steps: RebaseStep[]; branch?: string }
+  /** 把提交说明框的内容换成这段文字 */
+  | { type: 'setCommitMessage'; message: string }
   | { type: 'operationResult'; success: boolean; message: string }
   | { type: 'setLoading'; loading: boolean }
   | {
@@ -260,6 +293,9 @@ export type WebviewMessage =
   /** 要 cherry-pick 的提交，按从旧到新的顺序 */
   | { type: 'cherryPick'; hashes: string[] }
   | { type: 'revert'; hash: string }
+  | { type: 'historyAction'; action: HistoryAction; hashes: string[] }
+  /** 在交互式 Rebase 编辑界面里点了"开始" */
+  | { type: 'startRebase'; steps: RebaseStep[] }
   | { type: 'showResetPicker'; hash: string }
   | { type: 'showCreateBranchInput'; hash: string }
   | { type: 'showCreateTagInput'; hash: string }

@@ -3,7 +3,7 @@ import { Controller } from '../controllers/Controller';
 import { getWebviewContent } from '../utils/webviewHelper';
 
 /** webview 应用的名字，对应 webview-ui/src 下的目录 */
-export type WebviewAppName = 'sidebar' | 'log' | 'diff' | 'merge';
+export type WebviewAppName = 'sidebar' | 'log' | 'diff' | 'merge' | 'rebase';
 
 /** 给 webview 装上页面，并把它和控制器接通：界面消息交给控制器，控制器的消息发给界面 */
 export function connectWebview(

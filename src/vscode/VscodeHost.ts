@@ -5,11 +5,13 @@ import { connectWebview } from './webviews';
 
 export const SIDEBAR_VIEW_ID = 'git-plus.sidebarView';
 export const LOG_VIEW_ID = 'git-plus.logView';
+/** 各个编辑器标签页在 VSCode 里登记的类型名 */
+const PANEL_TYPES = { diff: 'gitPlusDiff', merge: 'gitPlusMerge', rebase: 'gitPlusRebase' };
 
 /** 用 VSCode 的弹窗、编辑器和 webview 面板来实现控制器需要的宿主能力 */
 export class VscodeHost implements Host {
   private app?: App;
-  /** 当前打开着的 diff / merge 编辑器标签页 */
+  /** 当前打开着的 diff / merge / rebase 编辑器标签页 */
   private readonly panels = new Map<ViewName, vscode.WebviewPanel>();
 
   constructor(private readonly extensionUri: vscode.Uri, private readonly workspaceState: vscode.Memento) {}
@@ -89,8 +91,8 @@ export class VscodeHost implements Host {
     this.panels.get(view)?.dispose();
   }
 
-  /** 显示 diff 或 merge 标签页；已经打开就复用，只换标题 */
-  private revealPanel(view: 'diff' | 'merge', title: string): void {
+  /** 显示 diff、merge 或 rebase 标签页；已经打开就复用，只换标题 */
+  private revealPanel(view: 'diff' | 'merge' | 'rebase', title: string): void {
     const existing = this.panels.get(view);
     if (existing) {
       existing.title = title;
@@ -100,7 +102,7 @@ export class VscodeHost implements Host {
     if (!this.app) return;
     const controller = this.app[view];
     const panel = vscode.window.createWebviewPanel(
-      view === 'diff' ? 'gitPlusDiff' : 'gitPlusMerge',
+      PANEL_TYPES[view],
       title,
       vscode.ViewColumn.One,
       { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [this.extensionUri] },

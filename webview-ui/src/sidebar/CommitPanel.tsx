@@ -299,6 +299,8 @@ function CommitBox({ includedCount, operation, mergeMessage }: { includedCount: 
 
   useEffect(() => onMessage((reply: ExtensionMessage) => {
     if (reply.type === 'loadLastCommitMessage' && amendRef.current) updateMessage(reply.message);
+    // 扩展要求换掉说明框的内容（撤销提交后放回它的说明，或准备 fixup! 说明）
+    if (reply.type === 'setCommitMessage') updateMessage(reply.message);
   }), []);
 
   // 合并进行中：说明框是空的就预填 git 准备好的合并说明，用户已经写了内容则不动

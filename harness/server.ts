@@ -113,7 +113,9 @@ class HarnessHost implements Host {
 const host = new HarnessHost();
 const repos = new RepositoryManager();
 const app = new App(repos, host);
-const controllers: Record<ViewName, Controller> = { sidebar: app.sidebar, log: app.log, diff: app.diff, merge: app.merge };
+const controllers: Record<ViewName, Controller> = {
+  sidebar: app.sidebar, log: app.log, diff: app.diff, merge: app.merge, rebase: app.rebase,
+};
 for (const [view, controller] of Object.entries(controllers)) {
   controller.connect(message => broadcast(view as ViewName, message));
 }

@@ -106,6 +106,10 @@ export class LogController extends Controller {
         await commit.revert(git, message.hash);
         host.info(t('Reverted {0}; the result is staged, not committed', shortRef(message.hash)));
         break;
+      case 'historyAction':
+        // 这些操作自己负责提示和刷新
+        await this.app.rebase.run(repository, message.action, message.hashes);
+        return;
       case 'showResetPicker': {
         const mode = await host.pick<commit.ResetMode>(t('Reset current branch to {0}', shortRef(message.hash)), [
           { id: 'mixed', label: 'mixed', description: t('Keep working tree changes, clear the index (default)') },

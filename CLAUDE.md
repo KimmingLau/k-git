@@ -67,7 +67,7 @@ Three layers. Only the outermost one imports `vscode`.
 - **`src/utils/webviewHelper.ts`** — loads built HTML, rewrites asset paths, injects CSP and nonces.
 
 ### Webview (React + Vite) — `webview-ui/src/`
-Four React apps, each with its own `index.html`, built into `dist/webview/src/<name>/`.
+Five React apps, each with its own `index.html`, built into `dist/webview/src/<name>/`.
 
 | App dir | Purpose |
 |---|---|
@@ -75,6 +75,7 @@ Four React apps, each with its own `index.html`, built into `dist/webview/src/<n
 | `log/` | Commit graph and history (bottom panel) |
 | `diff/` | Diff viewer with hunk-level actions |
 | `merge/` | 3-pane merge editor (yours, result, theirs) |
+| `rebase/` | Interactive rebase editor |
 | `shared/` | `types.ts` re-export, VSCode API bridge (`vscodeApi.ts`: `postMessage`, `request`, `onMessage`, `getState`/`setState`), `i18n.ts`, and the design system in `ui/` |
 
 State is managed with **Zustand**. Large commit lists use **@tanstack/react-virtual**.
@@ -103,6 +104,12 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - Files that cannot be merged line by line (one side deleted the file, binary, not UTF-8) never open the editor: `MergeController` asks which version to keep (`host.pick`) and calls `merge.acceptSide`. The same function backs "Accept Yours / Accept Theirs" in the commit panel's conflict menu (`resolveConflicts` message).
 - After the last conflict is resolved: during a merge the user is told to commit (the commit box is prefilled with git's merge message); during rebase / cherry-pick / revert they are asked whether to continue.
 
+### Rewriting history — `src/git/rebase.ts`, `RebaseController`, `webview-ui/src/rebase/`
+- Everything goes through `rebase.interactiveRebase(git, base, steps)`: steps are `RebaseStep[]` oldest first (`pick` / `reword` / `squash` / `fixup` / `drop`) and must cover exactly `base..HEAD`. It writes its own todo list and runs `git rebase -i --autostash` with `GIT_SEQUENCE_EDITOR` set to "this process as node, copy the prepared todo" (`process.execPath` + `ELECTRON_RUN_AS_NODE`). No message editor is used: squash and fixup both become `fixup`, and a group's final message is set with an `exec git commit --amend -F <file>` line guarded by the author time, so a commit that became empty and was dropped never gives its message to the previous commit. Temp files live in `.git/kgit-rebase` because a rebase paused on a conflict still needs them.
+- Dropping every commit in the range becomes `git reset --keep <base>`. Ranges containing merge commits are refused.
+- `rebasePlan.ts` holds the pure planning functions (`planSquash`, `planAutosquash`, `findPlanProblem`); the webview imports it too.
+- `RebaseController.run` backs the log menu (`historyAction`: undo commit, edit message, fixup / squash into, drop, squash commits, interactive rebase). Fixup / Squash Into only prefill the commit box with `fixup! …`; the interactive rebase editor then arranges such commits automatically. Commits that are already on a remote branch need a confirmation first. A conflict is not an error: the rebase stays in progress and the commit panel's banner takes over.
+
 ### i18n
 - Source strings are English: `t('Merged {0}', name)` from `src/i18n.ts` (webview: `shared/i18n.ts`). Chinese lives in `src/i18n.zh-cn.ts`, keyed by the English text.
 - `npm test` fails if a `t('...')` string has no Chinese entry or the table has unused entries.
@@ -120,4 +127,4 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - Fix a defect by first adding a failing test.
 
 ### Roadmap
-The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel), phase 3 (CodeMirror diff viewer, per-chunk commit). phase 4 (log), phase 5 (branch tree with search and favorites, push / pull / update project / fetch, stash, tags, status-bar branch switcher), phase 6 (three-pane merge editor, accept yours / theirs per file). Not done yet: ignore-whitespace toggle and "open in native diff" (phase 3); branch tree inside the log panel; a rich push dialog (currently a pick list showing target, commit count and the first commit subjects); cancelling long operations; in the merge editor: word-level highlighting inside conflicts, connector shapes between panes, and a switch for auto-applying non-conflicting changes (always on now). Phases 2–6 were checked in Cursor with left clicks only; right-click menus, typing and the Chinese UI were checked only in the browser harness. Next: phase 7 (interactive rebase and commit editing), then annotate / file history, multi-repo UI.
+The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel), phase 3 (CodeMirror diff viewer, per-chunk commit). phase 4 (log), phase 5 (branch tree with search and favorites, push / pull / update project / fetch, stash, tags, status-bar branch switcher), phase 6 (three-pane merge editor, accept yours / theirs per file), phase 7 (interactive rebase editor, undo / reword / fixup / squash / drop from the log). Not done yet: ignore-whitespace toggle and "open in native diff" (phase 3); branch tree inside the log panel; a rich push dialog (currently a pick list showing target, commit count and the first commit subjects); cancelling long operations; in the merge editor: word-level highlighting inside conflicts, connector shapes between panes, and a switch for auto-applying non-conflicting changes (always on now). Phases 2–6 were checked in Cursor with left clicks only; right-click menus, typing and the Chinese UI were checked only in the browser harness. Phase 7 could not be clicked through in Cursor (its entry points are right-click menus); it was checked in the harness and by running the rebase with Cursor's executable as the todo editor. Next: phase 8 (annotate / file history), then multi-repo UI.

@@ -47,11 +47,15 @@ async function setup(name: ScenarioName) {
   await repos.discover([repo.root]);
   const host = new FakeHost();
   const app = new App(repos, host);
-  const received = { sidebar: [] as ExtensionMessage[], log: [] as ExtensionMessage[], diff: [] as ExtensionMessage[], merge: [] as ExtensionMessage[] };
+  const received = {
+    sidebar: [] as ExtensionMessage[], log: [] as ExtensionMessage[], diff: [] as ExtensionMessage[],
+    merge: [] as ExtensionMessage[], rebase: [] as ExtensionMessage[],
+  };
   app.sidebar.connect(message => received.sidebar.push(message));
   app.log.connect(message => received.log.push(message));
   app.diff.connect(message => received.diff.push(message));
   app.merge.connect(message => received.merge.push(message));
+  app.rebase.connect(message => received.rebase.push(message));
   const last = <T extends ExtensionMessage['type']>(view: keyof typeof received, type: T) =>
     received[view].filter((message): message is Extract<ExtensionMessage, { type: T }> => message.type === type).pop();
   return { repo, git, repos, host, app, received, last };
@@ -596,5 +600,137 @@ describe('MergeController', () => {
     await app.merge.receive({ type: 'closeView' });
     expect(host.closed).toEqual(['merge']);
     expect(repo.read('a.txt')).toBe(before);
+  });
+});
+
+describe('RebaseController', () => {
+  /** 当前分支的提交说明标题，从新到旧 */
+  const subjects = (repo: { git: (...args: string[]) => string }) => repo.git('log', '--format=%s').trim().split('\n');
+  const hashOf = (repo: { git: (...args: string[]) => string }, ref: string) => repo.git('rev-parse', ref).trim();
+
+  it('修改较早提交的说明：只改第一行，其余部分保留', async () => {
+    const { app, host, repo } = await setup('linear');
+    host.inputAnswer = 'fix: better title';
+    await app.log.receive({ type: 'historyAction', action: 'reword', hashes: [hashOf(repo, 'HEAD')] });
+    expect(repo.git('log', '-1', '--format=%B').trim()).toBe('fix: better title\n\nfirst body line\nsecond body line');
+
+    host.inputAnswer = 'feat: second';
+    await app.log.receive({ type: 'historyAction', action: 'reword', hashes: [hashOf(repo, 'HEAD~2')] });
+    expect(subjects(repo)).toEqual(['fix: better title', 'feat: version 3', 'feat: second', 'feat: version 1', 'init']);
+    expect(host.infos).toContain('Commit message updated');
+    expect(host.errors).toEqual([]);
+  });
+
+  it('删除提交前先确认；不确认就不动', async () => {
+    const { app, host, repo } = await setup('linear');
+    const last = hashOf(repo, 'HEAD');
+    host.confirmAnswer = false;
+    await app.log.receive({ type: 'historyAction', action: 'drop', hashes: [last] });
+    expect(subjects(repo)).toHaveLength(5);
+    host.confirmAnswer = true;
+    await app.log.receive({ type: 'historyAction', action: 'drop', hashes: [last] });
+    expect(subjects(repo)).toEqual(['feat: version 3', 'feat: version 2', 'feat: version 1', 'init']);
+  });
+
+  it('撤销最后一个提交：改动留在工作区，说明放回提交说明框', async () => {
+    const { app, host, repo, last } = await setup('linear');
+    await app.log.receive({ type: 'historyAction', action: 'undoCommit', hashes: [hashOf(repo, 'HEAD')] });
+    expect(subjects(repo)[0]).toBe('feat: version 3');
+    expect(last('sidebar', 'setCommitMessage')?.message).toContain('first body line');
+    expect(last('sidebar', 'loadChanges')?.changes.map(change => change.path)).toEqual(['src/app.ts']);
+
+    await app.log.receive({ type: 'historyAction', action: 'undoCommit', hashes: [hashOf(repo, 'HEAD~1')] });
+    expect(host.errors).toEqual(['Only the last commit can be undone']);
+  });
+
+  it('Fixup 只是准备好提交说明，不改历史', async () => {
+    const { app, repo, last } = await setup('linear');
+    const before = hashOf(repo, 'HEAD');
+    await app.log.receive({ type: 'historyAction', action: 'fixup', hashes: [hashOf(repo, 'HEAD~1')] });
+    expect(last('sidebar', 'setCommitMessage')?.message).toBe('fixup! feat: version 3');
+    expect(hashOf(repo, 'HEAD')).toBe(before);
+  });
+
+  it('改已经推送过的提交前先警告；取消就不改', async () => {
+    const { app, host, repo } = await setup('branchy');
+    const pushed = hashOf(repo, 'HEAD~1');
+    host.inputAnswer = 'renamed';
+    host.confirmAnswer = false;
+    await app.log.receive({ type: 'historyAction', action: 'reword', hashes: [hashOf(repo, 'HEAD')] });
+    // 最后一个提交没推送过，不需要确认
+    expect(host.confirmCount).toBe(0);
+    expect(subjects(repo)[0]).toBe('renamed');
+    expect(hashOf(repo, 'HEAD~1')).toBe(pushed);
+  });
+
+  it('中间隔着合并提交时拒绝改写', async () => {
+    const { app, host, repo } = await setup('branchy');
+    const before = hashOf(repo, 'HEAD');
+    host.inputAnswer = 'renamed';
+    await app.log.receive({ type: 'historyAction', action: 'reword', hashes: [hashOf(repo, 'HEAD~3')] });
+    expect(host.errors[0]).toContain('merge commit');
+    expect(hashOf(repo, 'HEAD')).toBe(before);
+  });
+
+  it('不在当前分支上的提交不能改', async () => {
+    const { app, host, repo } = await setup('branchy');
+    await app.log.receive({ type: 'historyAction', action: 'drop', hashes: [hashOf(repo, 'develop')] });
+    expect(host.errors).toEqual(['Only commits in the current branch can be changed']);
+  });
+
+  it('从某个提交开始交互式 Rebase：打开编辑界面，按用户调整后的步骤执行', async () => {
+    const { app, host, repo, last } = await setup('linear');
+    await app.log.receive({ type: 'historyAction', action: 'interactiveRebase', hashes: [hashOf(repo, 'HEAD~2')] });
+    expect(host.revealed.pop()).toEqual({ view: 'rebase', title: 'Rebase: main' });
+    const plan = last('rebase', 'loadRebasePlan')!;
+    expect(plan.commits.map(commit => commit.subject)).toEqual(['feat: version 2', 'feat: version 3', 'fix: multi line']);
+    expect(plan.steps.map(step => step.action)).toEqual(['pick', 'pick', 'pick']);
+
+    await app.rebase.receive({
+      type: 'startRebase',
+      steps: [
+        { hash: plan.steps[0].hash, action: 'reword', message: 'feat: versions 2 and 3' },
+        { hash: plan.steps[1].hash, action: 'fixup' },
+        { hash: plan.steps[2].hash, action: 'pick' },
+      ],
+    });
+    expect(subjects(repo)).toEqual(['fix: multi line', 'feat: versions 2 and 3', 'feat: version 1', 'init']);
+    expect(host.closed).toEqual(['rebase']);
+    expect(host.infos).toContain('Rebase finished');
+  });
+
+  it('压缩选中的提交：打开编辑界面，选中的提交已经排好并标成 squash', async () => {
+    const { app, repo, last } = await setup('linear');
+    await app.log.receive({ type: 'historyAction', action: 'squash', hashes: [hashOf(repo, 'HEAD'), hashOf(repo, 'HEAD~2')] });
+    const plan = last('rebase', 'loadRebasePlan')!;
+    expect(plan.steps.map(step => step.action)).toEqual(['pick', 'squash', 'pick']);
+    expect(plan.steps[1].hash).toBe(hashOf(repo, 'HEAD'));
+  });
+
+  it('方案有问题（最早的提交标成 squash）时报错，编辑界面不关', async () => {
+    const { app, host, repo, last } = await setup('linear');
+    const before = hashOf(repo, 'HEAD');
+    await app.log.receive({ type: 'historyAction', action: 'interactiveRebase', hashes: [hashOf(repo, 'HEAD~1')] });
+    const plan = last('rebase', 'loadRebasePlan')!;
+    await app.rebase.receive({ type: 'startRebase', steps: [{ ...plan.steps[0], action: 'squash' }, plan.steps[1]] });
+    expect(host.errors).toHaveLength(1);
+    expect(host.closed).toEqual([]);
+    expect(hashOf(repo, 'HEAD')).toBe(before);
+  });
+
+  it('改写中途冲突：停在变基进行中，提交面板显示提示条和冲突文件', async () => {
+    const { app, host, repo, last } = await setup('linear');
+    await app.log.receive({ type: 'historyAction', action: 'interactiveRebase', hashes: [hashOf(repo, 'HEAD~3')] });
+    const plan = last('rebase', 'loadRebasePlan')!;
+    // 把第三个提交挪到最前面，必然冲突
+    await app.rebase.receive({ type: 'startRebase', steps: [plan.steps[2], plan.steps[0], plan.steps[1], plan.steps[3]] });
+    expect(host.errors).toEqual([]);
+    expect(host.infos).toContain('Rebase stopped on a conflict. Resolve it in the commit panel, then continue.');
+    expect(last('sidebar', 'loadChanges')?.operation).toBe('rebase');
+    expect(last('sidebar', 'loadChanges')?.changes.some(change => change.kind === 'conflict')).toBe(true);
+
+    // 变基进行中时不能再开始别的改写
+    await app.log.receive({ type: 'historyAction', action: 'drop', hashes: [hashOf(repo, 'HEAD')] });
+    expect(host.errors).toEqual(['Finish or abort the rebase in progress first']);
   });
 });

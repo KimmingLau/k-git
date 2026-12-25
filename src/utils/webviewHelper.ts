@@ -5,7 +5,7 @@ import * as fs from 'fs';
 export function getWebviewContent(
   webview: vscode.Webview,
   extensionUri: vscode.Uri,
-  appName: string, // 'sidebar' | 'log' | 'diff' | 'merge'
+  appName: string, // 'sidebar' | 'log' | 'diff' | 'merge' | 'rebase'
   locale: string, // 界面语言，写到 <html lang> 上，页面据此显示中文或英文
 ): string {
   const webviewDistRoot = vscode.Uri.joinPath(extensionUri, 'dist', 'webview');

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../shared/i18n';
-import { CommitNode, RefLabel } from '../shared/types';
+import { CommitNode, RefLabel, HistoryAction } from '../shared/types';
 import { Chip, MenuEntry, useContextMenu } from '../shared/ui';
 import { postMessage } from '../shared/vscodeApi';
 import { formatShortTime } from './format';
@@ -73,6 +73,10 @@ export default function CommitList() {
     menu.open(event, targets.length === 1 ? singleMenu(commit) : multiMenu(targets));
   };
 
+  /** 改写历史的操作，交给扩展去问用户、执行、提示 */
+  const rewrite = (action: HistoryAction, targets: CommitNode[]) =>
+    postMessage({ type: 'historyAction', action, hashes: targets.map(target => target.hash) });
+
   const singleMenu = (commit: CommitNode): MenuEntry[] => {
     const hash = commit.hash;
     const localBranches = commit.refs.filter(ref => ref.kind === 'branch' && !ref.current);
@@ -91,6 +95,14 @@ export default function CommitList() {
       'separator',
       { label: t('Cherry-Pick'), icon: 'git-pull-request', disabled: commit.isHead, onSelect: () => postMessage({ type: 'cherryPick', hashes: [hash] }) },
       { label: t('Revert Commit'), icon: 'reply', onSelect: () => postMessage({ type: 'revert', hash }) },
+      'separator',
+      // ── 改写历史 ──
+      ...(commit.isHead ? [{ label: t('Undo Commit…'), icon: 'debug-step-back', onSelect: () => rewrite('undoCommit', [commit]) }] : []),
+      { label: t('Edit Commit Message…'), icon: 'edit', onSelect: () => rewrite('reword', [commit]) },
+      { label: t('Fixup…'), icon: 'wrench', onSelect: () => rewrite('fixup', [commit]) },
+      { label: t('Squash Into…'), icon: 'fold-down', onSelect: () => rewrite('squashInto', [commit]) },
+      { label: t('Drop Commit'), icon: 'trash', danger: true, onSelect: () => rewrite('drop', [commit]) },
+      { label: t('Interactively Rebase from Here…'), icon: 'list-ordered', onSelect: () => rewrite('interactiveRebase', [commit]) },
       'separator',
       { label: t('New Branch…'), icon: 'git-branch-create', onSelect: () => postMessage({ type: 'showCreateBranchInput', hash }) },
       { label: t('New Tag…'), icon: 'tag', onSelect: () => postMessage({ type: 'showCreateTagInput', hash }) },
@@ -112,6 +124,9 @@ export default function CommitList() {
       label: t('Cherry-Pick {0} Commits', targets.length), icon: 'git-pull-request',
       onSelect: () => postMessage({ type: 'cherryPick', hashes: targets.map(commit => commit.hash).reverse() }),
     },
+    'separator',
+    { label: t('Squash Commits…'), icon: 'fold-down', onSelect: () => rewrite('squash', targets) },
+    { label: t('Drop Commits'), icon: 'trash', danger: true, onSelect: () => rewrite('drop', targets) },
   ];
 
   return (

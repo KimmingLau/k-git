@@ -67,6 +67,11 @@ export class SidebarController extends Controller {
     this.send({ type: 'loadRefs', ...refs });
   }
 
+  /** 把提交说明框的内容换成这段文字（例如撤销提交后把它的说明放回去） */
+  setCommitMessage(message: string): void {
+    this.send({ type: 'setCommitMessage', message });
+  }
+
   protected async handle(message: WebviewMessage, repository: Repository): Promise<void> {
     const { git } = repository;
     const { host } = this.app;

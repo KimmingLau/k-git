@@ -1,5 +1,5 @@
-/** 插件的四个界面 */
-export type ViewName = 'sidebar' | 'log' | 'diff' | 'merge';
+/** 插件的五个界面 */
+export type ViewName = 'sidebar' | 'log' | 'diff' | 'merge' | 'rebase';
 
 export interface PickItem<T extends string> {
   id: T;
@@ -38,8 +38,8 @@ export interface Host {
   getState<T>(key: string, fallback: T): T;
   /** 保存按工作区长期记住的小数据 */
   setState(key: string, value: unknown): void;
-  /** 把某个界面显示出来；diff 和 merge 界面可以带标题 */
+  /** 把某个界面显示出来；diff、merge、rebase 界面可以带标题 */
   revealView(view: ViewName, title?: string): Promise<void>;
-  /** 关闭 diff 或 merge 界面 */
+  /** 关闭 diff、merge 或 rebase 界面 */
   closeView(view: ViewName): void;
 }

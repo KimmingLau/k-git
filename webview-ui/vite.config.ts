@@ -13,6 +13,7 @@ export default defineConfig({
         sidebar: resolve(__dirname, 'src/sidebar/index.html'),
         log: resolve(__dirname, 'src/log/index.html'),
         merge: resolve(__dirname, 'src/merge/index.html'),
+        rebase: resolve(__dirname, 'src/rebase/index.html'),
         diff: resolve(__dirname, 'src/diff/index.html'),
       },
     },
