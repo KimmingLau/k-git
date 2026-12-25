@@ -34,6 +34,10 @@ export interface Host {
   openFile(absolutePath: string, line?: number): Promise<void>;
   /** 读取插件设置项 */
   setting<T>(key: string, fallback: T): T;
+  /** 读取按工作区长期保存的小数据（例如收藏的分支） */
+  getState<T>(key: string, fallback: T): T;
+  /** 保存按工作区长期记住的小数据 */
+  setState(key: string, value: unknown): void;
   /** 把某个界面显示出来；diff 和 merge 界面可以带标题 */
   revealView(view: ViewName, title?: string): Promise<void>;
   /** 关闭 diff 或 merge 界面 */

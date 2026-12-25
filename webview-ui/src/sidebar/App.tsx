@@ -9,7 +9,7 @@ import { useStore } from './store';
 const MIN_PANE_HEIGHT = 140;
 
 export default function App() {
-  const { setChanges, setBranches } = useStore();
+  const { setChanges, setRefs } = useStore();
   // 上半部分是提交面板，下半部分是分支；中间的分隔条可以拖动
   const commitPane = useDragResize(Math.round(window.innerHeight * 0.62), {
     min: MIN_PANE_HEIGHT,
@@ -20,7 +20,9 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onMessage((message: ExtensionMessage) => {
       if (message.type === 'loadChanges') setChanges(message.changes, message.operation, message.branch);
-      else if (message.type === 'loadBranches') setBranches(message.branches);
+      else if (message.type === 'loadRefs') {
+        setRefs({ branches: message.branches, tags: message.tags, stashes: message.stashes, favorites: message.favorites });
+      }
     });
     postMessage({ type: 'ready' });
     return unsubscribe;

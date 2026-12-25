@@ -79,6 +79,22 @@ export interface BranchInfo {
   lastCommitDate: string;
 }
 
+export interface TagInfo {
+  name: string;
+  hash: string;
+  subject: string;
+}
+
+/** 一条 stash 记录 */
+export interface StashInfo {
+  /** 引用它的写法，例如 stash@{0} */
+  ref: string;
+  hash: string;
+  message: string;
+  /** 创建时间，Unix 秒 */
+  timestamp: number;
+}
+
 /** git status 里的一条记录 */
 export interface StatusFile {
   path: string;
@@ -130,6 +146,13 @@ export interface MergeConflict {
   raw: string; // 带冲突标记（<<<<<<< / ======= / >>>>>>>）的合并文本
 }
 
+/** 对一个分支能做的操作 */
+export type BranchAction =
+  | 'checkout' | 'newBranch' | 'rename' | 'delete'
+  | 'merge' | 'rebase' | 'checkoutAndRebase'
+  | 'compare' | 'diffWithWorkingTree'
+  | 'push' | 'update' | 'showLog' | 'toggleFavorite';
+
 /** Git Log 的过滤条件，都不填表示看全部 */
 export interface LogFilters {
   branch?: string;
@@ -160,6 +183,8 @@ export type ExtensionMessage =
   | { type: 'copyText'; text: string; message: string }
   | { type: 'loadChanges'; changes: ChangeEntry[]; operation?: OperationKind; branch?: string }
   | { type: 'loadBranches'; branches: BranchInfo[] }
+  /** 侧边栏的分支区：分支、tag、stash，以及收藏的分支名 */
+  | { type: 'loadRefs'; branches: BranchInfo[]; tags: TagInfo[]; stashes: StashInfo[]; favorites: string[] }
   | { type: 'loadMergeConflict'; conflict: MergeConflict }
   | { type: 'operationResult'; success: boolean; message: string }
   | { type: 'setLoading'; loading: boolean }
@@ -196,16 +221,13 @@ export type WebviewMessage =
   | { type: 'getMessageHistory' }
   | { type: 'operationAction'; action: 'continue' | 'abort' | 'skip' }
   | { type: 'openMergeForFile'; path: string }
-  // 分支
-  | { type: 'checkout'; ref: string }
-  | { type: 'showCreateBranchInputFrom'; from: string }
-  | { type: 'deleteBranch'; name: string; force?: boolean; remote?: boolean }
-  | { type: 'merge'; branch: string }
-  | { type: 'rebase'; branch: string }
-  | { type: 'push'; branch?: string }
-  | { type: 'pull'; branch?: string }
-  | { type: 'fetch' }
+  // 分支、tag、stash、远程
+  | { type: 'branchAction'; action: BranchAction; name: string; remote: boolean }
+  | { type: 'tagAction'; action: 'checkout' | 'delete' | 'push' | 'deleteRemote'; name: string }
+  | { type: 'stashAction'; action: 'apply' | 'pop' | 'drop' | 'view' | 'branch'; ref: string }
+  | { type: 'repoAction'; action: 'fetch' | 'pull' | 'push' | 'update' | 'stash' }
   // Log
+  | { type: 'checkout'; ref: string }
   | ({ type: 'getCommits' } & LogFilters)
   | { type: 'loadMoreCommits' }
   | { type: 'getCommitDetail'; hash: string }

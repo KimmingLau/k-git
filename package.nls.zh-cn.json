@@ -5,5 +5,10 @@
   "command.refresh": "K-Git: 刷新",
   "command.fetchAll": "K-Git: 获取所有远程的更新",
   "config.maxLogEntries": "Git Log 每次加载多少个提交",
-  "config.showAllBranches": "Git Log 是否显示所有分支"
+  "config.showAllBranches": "Git Log 是否显示所有分支",
+  "command.updateProject": "K-Git: 更新项目",
+  "command.push": "K-Git: 推送…",
+  "command.switchBranch": "K-Git: 切换分支…",
+  "config.updateMethod": "更新项目和更新分支时如何并入远程提交：merge 或 rebase",
+  "config.protectedBranches": "K-Git 不会提供强制推送选项的分支"
 }

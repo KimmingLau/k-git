@@ -4,7 +4,6 @@ import * as branches from '../git/branches';
 import * as changes from '../git/changes';
 import * as commit from '../git/commit';
 import * as operation from '../git/operation';
-import * as remote from '../git/remote';
 import { Repository } from '../git/RepositoryManager';
 import { ChangeEntry, ChunkSelection, OperationKind, WebviewMessage } from '../git/types';
 import { t } from '../i18n';
@@ -36,9 +35,9 @@ export class SidebarController extends Controller {
   async refresh(): Promise<void> {
     const repository = this.app.repos.active;
     if (!repository || !this.connected) return;
-    const [changeList, branchList, branch] = await Promise.all([
+    const [changeList, refs, branch] = await Promise.all([
       changes.getChanges(repository.git),
-      branches.getBranches(repository.git),
+      this.app.refs.load(repository),
       branches.getCurrentBranch(repository.git),
     ]);
     // 已经不在改动列表里的文件，勾选记录也一起清掉
@@ -59,7 +58,7 @@ export class SidebarController extends Controller {
       .sort((left, right) => groupOrder(left.kind) - groupOrder(right.kind));
     this.currentOperation = operation.getOperation(repository);
     this.send({ type: 'loadChanges', changes: this.entries, operation: this.currentOperation, branch });
-    this.send({ type: 'loadBranches', branches: branchList });
+    this.send({ type: 'loadRefs', ...refs });
   }
 
   protected async handle(message: WebviewMessage, repository: Repository): Promise<void> {
@@ -120,70 +119,32 @@ export class SidebarController extends Controller {
         await this.openEntry(repository, message.path);
         return;
 
-      // ── 分支 ─────────────────────────────────────────────
-      case 'checkout':
-        await branches.checkout(git, message.ref);
-        host.info(t('Checked out {0}', message.ref));
-        break;
-      case 'showCreateBranchInputFrom': {
-        const name = (await host.input({
-          title: t('New branch from {0}', message.from),
-          prompt: t('Branch name'),
-          placeholder: 'branch-name',
-        }))?.trim();
-        if (!name) return;
-        await branches.createBranch(git, name, message.from);
-        host.info(t('Created and checked out branch {0}', name));
-        break;
-      }
-      case 'deleteBranch': {
-        const question = message.force
-          ? t('Force delete branch "{0}"? Unmerged commits will be lost.', message.name)
-          : t('Delete branch "{0}"?', message.name);
-        if (!await host.confirm(question, t('Delete'))) return;
-        if (message.remote) {
-          await host.withProgress(t('Deleting remote branch…'), () => branches.deleteRemoteBranch(git, message.name));
-        } else {
-          await branches.deleteBranch(git, message.name, message.force);
-        }
-        host.info(t('Deleted {0}', message.name));
-        break;
-      }
-      case 'merge':
-        if (!await host.confirm(t('Merge "{0}" into the current branch?', message.branch), t('Merge'))) return;
-        await branches.merge(git, message.branch);
-        host.info(t('Merged {0}', message.branch));
-        break;
-      case 'rebase':
-        if (!await host.confirm(t('Rebase the current branch onto "{0}"?', message.branch), t('Rebase'))) return;
-        await branches.rebase(git, message.branch);
-        host.info(t('Rebased onto {0}', message.branch));
-        break;
-      case 'push':
-        await host.withProgress(t('Pushing…'), () => remote.push(git, { branch: message.branch }));
-        host.info(t('Pushed'));
-        break;
-      case 'pull': {
-        const current = await branches.getCurrentBranch(git);
-        const isCurrent = !message.branch || message.branch === current;
-        await host.withProgress(t('Pulling…'), async () => {
-          if (isCurrent) await remote.pull(git);
-          else await remote.updateBranch(git, message.branch as string);
-        });
-        host.info(t('Pulled'));
-        break;
-      }
-      case 'fetch':
-        await host.withProgress(t('Fetching…'), () => remote.fetch(git));
-        host.info(t('Fetched'));
-        break;
-      case 'getCommits':
-        await this.app.log.showBranch(message.branch);
+      // ── 分支、tag、stash、远程 ───────────────────────────
+      // 这些操作即使失败（例如合并出了冲突）也可能已经改了仓库，所以无论成败都刷新
+      case 'branchAction':
+        await this.refreshAfter(() => this.app.refs.branch(repository, message.action, message.name, message.remote));
+        return;
+      case 'tagAction':
+        await this.refreshAfter(() => this.app.refs.tag(repository, message.action, message.name));
+        return;
+      case 'stashAction':
+        await this.refreshAfter(() => this.app.refs.stash(repository, message.action, message.ref));
+        return;
+      case 'repoAction':
+        await this.refreshAfter(() => this.app.refs.repo(repository, message.action));
         return;
       default:
         return;
     }
     await this.app.refreshAll();
+  }
+
+  private async refreshAfter(action: () => Promise<void>): Promise<void> {
+    try {
+      await action();
+    } finally {
+      await this.app.refreshAll();
+    }
   }
 
   /** diff 界面里勾选或取消了代码块：记下这个文件只提交哪一部分 */
@@ -230,14 +191,9 @@ export class SidebarController extends Controller {
         await commit.commitChanges(git, message.message, paths, options);
       }
       this.includedOf(repository).clear();
-      if (message.push) {
-        const result = await host.withProgress(t('Pushing…'), () => remote.push(git));
-        host.info(result.setUpstream
-          ? t('Committed and pushed; now tracking {0}/{1}', result.remote, result.branch)
-          : t('Committed and pushed'));
-      } else {
-        host.info(message.amend ? t('Commit amended') : t('Committed'));
-      }
+      host.info(message.amend ? t('Commit amended') : t('Committed'));
+      // "提交并推送"：提交完接着走推送流程（会先让用户确认推什么）
+      if (message.push) await this.app.refs.push(repository);
     } finally {
       // 提交成功但推送失败时，界面也要反映出已经提交了
       await this.app.refreshAll();

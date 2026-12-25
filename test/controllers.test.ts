@@ -4,7 +4,7 @@ import { ScenarioName } from '../scripts/fixtures/build';
 import { App } from '../src/controllers/App';
 import { Host, InputOptions, PickItem, ViewName } from '../src/controllers/host';
 import { RepositoryManager } from '../src/git/RepositoryManager';
-import { ExtensionMessage } from '../src/git/types';
+import { BranchAction, ExtensionMessage } from '../src/git/types';
 import { useScenario } from './helpers';
 
 /** 测试用的宿主环境：记录所有提示和界面操作，对话框按预先设定的答案回答 */
@@ -20,12 +20,22 @@ class FakeHost implements Host {
 
   info(message: string) { this.infos.push(message); }
   error(message: string) { this.errors.push(message); }
-  async confirm() { return this.confirmAnswer; }
+  confirmCount = 0;
+  pickTitles: string[] = [];
+  pickItems: string[][] = [];
+  async confirm() { this.confirmCount++; return this.confirmAnswer; }
   async input(_options: InputOptions) { return this.inputAnswer; }
-  async pick<T extends string>(_title: string, _items: PickItem<T>[]) { return this.pickAnswer as T | undefined; }
+  async pick<T extends string>(title: string, items: PickItem<T>[]) {
+    this.pickTitles.push(title);
+    this.pickItems.push(items.map(item => item.id));
+    return this.pickAnswer as T | undefined;
+  }
   withProgress<T>(_title: string, task: () => Promise<T>) { return task(); }
   async openFile(filePath: string, line?: number) { this.opened.push({ path: filePath, line }); }
   setting<T>(_key: string, fallback: T) { return fallback; }
+  private readonly state = new Map<string, unknown>();
+  getState<T>(key: string, fallback: T) { return (this.state.get(key) as T | undefined) ?? fallback; }
+  setState(key: string, value: unknown) { this.state.set(key, value); }
   async revealView(view: ViewName, title?: string) { this.revealed.push({ view, title }); }
   closeView(view: ViewName) { this.closed.push(view); }
 }
@@ -90,7 +100,8 @@ describe('SidebarController', () => {
     expect(loaded.operation).toBeUndefined();
     // 未跟踪的文件排在最后
     expect(loaded.changes[loaded.changes.length - 1].kind).toBe('untracked');
-    expect(last('sidebar', 'loadBranches')?.branches.map(branch => branch.name)).toEqual(['main']);
+    expect(last('sidebar', 'loadRefs')).toMatchObject({ tags: [], stashes: [], favorites: [] });
+    expect(last('sidebar', 'loadRefs')?.branches.map(branch => branch.name)).toEqual(['main']);
   });
 
   it('只提交勾选的文件；提交后勾选清空', async () => {
@@ -152,12 +163,13 @@ describe('SidebarController', () => {
   it('合并前先确认：取消则不合并，确认才合并', async () => {
     const { app, host, repo } = await setup('branchy');
     const before = repo.git('rev-parse', 'HEAD');
+    const merge = { type: 'branchAction', action: 'merge', name: 'develop', remote: false } as const;
     host.confirmAnswer = false;
-    await app.sidebar.receive({ type: 'merge', branch: 'develop' });
+    await app.sidebar.receive(merge);
     expect(repo.git('rev-parse', 'HEAD')).toBe(before);
 
     host.confirmAnswer = true;
-    await app.sidebar.receive({ type: 'merge', branch: 'develop' });
+    await app.sidebar.receive(merge);
     expect(repo.git('log', '-1', '--format=%s').trim()).toBe("Merge branch 'develop'");
     expect(host.infos).toContain('Merged develop');
   });
@@ -165,7 +177,7 @@ describe('SidebarController', () => {
   it('从某个分支新建分支，名字来自输入框', async () => {
     const { app, host, git } = await setup('branchy');
     host.inputAnswer = '  topic/from-develop ';
-    await app.sidebar.receive({ type: 'showCreateBranchInputFrom', from: 'develop' });
+    await app.sidebar.receive({ type: 'branchAction', action: 'newBranch', name: 'develop', remote: false });
     expect((await git.run(['symbolic-ref', '--short', 'HEAD'])).trim()).toBe('topic/from-develop');
   });
 
@@ -225,6 +237,152 @@ describe('LogController', () => {
     expect(last('diff', 'loadDiff')).toMatchObject({ path: files[0], source: head, editable: false, selection: undefined });
     await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'next' });
     expect(last('diff', 'loadDiff')?.path).toBe(files[1]);
+  });
+});
+
+describe('分支、远程、tag、stash 操作', () => {
+  const branchAction = (action: BranchAction, name: string, remote = false) => ({ type: 'branchAction', action, name, remote }) as const;
+
+  it('推送：先给出推送目标和提交数让用户选，取消则不推', async () => {
+    const { app, host, repo } = await setup('branchy');
+    host.pickAnswer = undefined;
+    await app.sidebar.receive({ type: 'repoAction', action: 'push' });
+    expect(repo.git('rev-parse', 'origin/main')).not.toBe(repo.git('rev-parse', 'main'));
+    expect(host.pickTitles.pop()).toBe('Push 1 commits to origin/main');
+
+    host.pickAnswer = 'push';
+    await app.sidebar.receive({ type: 'repoAction', action: 'push' });
+    expect(repo.git('rev-parse', 'origin/main')).toBe(repo.git('rev-parse', 'main'));
+    expect(host.infos.pop()).toBe('Pushed');
+
+    await app.sidebar.receive({ type: 'repoAction', action: 'push' });
+    expect(host.infos.pop()).toBe('origin/main is already up to date');
+  });
+
+  it('受保护的分支不提供强制推送；其他分支提供', async () => {
+    const { app, host } = await setup('branchy');
+    await app.sidebar.receive({ type: 'repoAction', action: 'push' });
+    expect(host.pickItems.pop()).toEqual(['push', 'tags']);
+    await app.sidebar.receive(branchAction('checkout', 'develop'));
+    await app.sidebar.receive(branchAction('push', 'develop'));
+    expect(host.infos.pop()).toBe('origin/develop is already up to date');
+  });
+
+  it('提交并推送：提交后走推送流程', async () => {
+    const { app, host, repo } = await setup('branchy');
+    repo.write('src/app.ts', 'export const version = 7;\n');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive({ type: 'setIncluded', paths: ['src/app.ts'], included: true });
+    host.pickAnswer = 'push';
+    await app.sidebar.receive({ type: 'commitChanges', message: 'feat: v7', push: true });
+    expect(repo.git('rev-parse', 'origin/main')).toBe(repo.git('rev-parse', 'main'));
+    expect(host.pickTitles.pop()).toBe('Push 2 commits to origin/main');
+  });
+
+  it('切换分支会覆盖本地改动时：可以带着改动切过去', async () => {
+    const { app, host, repo, git } = await setup('linear');
+    // 两个分支上同一个文件的第一行不同；本地改的是最后一行，不冲突
+    const lines = Array.from({ length: 12 }, (_, index) => `line ${index + 1}`);
+    repo.write('big.txt', `${lines.join('\n')}\n`);
+    repo.commit('add big file');
+    repo.git('checkout', '-b', 'other');
+    repo.write('big.txt', `${['OTHER 1', ...lines.slice(1)].join('\n')}\n`);
+    repo.commit('other changes line 1');
+    repo.git('checkout', 'main');
+    repo.write('big.txt', `${[...lines.slice(0, 11), 'LOCAL 12'].join('\n')}\n`);
+
+    host.pickAnswer = 'smart';
+    await app.sidebar.receive(branchAction('checkout', 'other'));
+    expect((await git.run(['symbolic-ref', '--short', 'HEAD'])).trim()).toBe('other');
+    expect(repo.read('big.txt')).toBe(`${['OTHER 1', ...lines.slice(1, 11), 'LOCAL 12'].join('\n')}\n`);
+    expect(repo.git('stash', 'list').trim()).toBe('');
+    expect(host.errors).toEqual([]);
+  });
+
+  it('带着改动切过去但改动和目标分支冲突：说明情况，改动留在 stash 里', async () => {
+    const { app, host, repo, git, last } = await setup('branchy');
+    repo.git('checkout', 'develop');
+    repo.write('src/app.ts', 'export const version = 999;\n');
+    await app.sidebar.receive({ type: 'ready' });
+    host.pickAnswer = 'smart';
+    await app.sidebar.receive(branchAction('checkout', 'feature/login'));
+    expect((await git.run(['symbolic-ref', '--short', 'HEAD'])).trim()).toBe('feature/login');
+    expect(host.errors[0]).toContain('your changes conflict with it');
+    expect(repo.git('stash', 'list')).toContain('K-Git smart checkout');
+    expect(last('sidebar', 'loadChanges')?.changes.map(change => change.kind)).toContain('conflict');
+  });
+
+  it('切换分支会覆盖本地改动时：取消则留在原分支，改动不动', async () => {
+    const { app, host, repo, git } = await setup('branchy');
+    repo.git('checkout', 'develop');
+    repo.write('src/app.ts', 'export const version = 999;\n');
+    host.pickAnswer = undefined;
+    await app.sidebar.receive(branchAction('checkout', 'feature/login'));
+    expect((await git.run(['symbolic-ref', '--short', 'HEAD'])).trim()).toBe('develop');
+    expect(repo.read('src/app.ts')).toContain('999');
+  });
+
+  it('检出远程分支会新建跟踪它的本地分支', async () => {
+    const { app, repo, git } = await setup('branchy');
+    repo.git('branch', '-D', 'develop');
+    await app.sidebar.receive(branchAction('checkout', 'origin/develop', true));
+    expect((await git.run(['symbolic-ref', '--short', 'HEAD'])).trim()).toBe('develop');
+  });
+
+  it('删除有未合并提交的分支要再确认一次；改名；收藏', async () => {
+    const { app, host, repo, last } = await setup('branchy');
+    repo.git('branch', 'topic', 'develop');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive(branchAction('toggleFavorite', 'topic'));
+    expect(last('sidebar', 'loadRefs')?.favorites).toEqual(['topic']);
+
+    host.inputAnswer = 'topic/renamed';
+    await app.sidebar.receive(branchAction('rename', 'topic'));
+    expect(last('sidebar', 'loadRefs')?.favorites).toEqual(['topic/renamed']);
+
+    await app.sidebar.receive(branchAction('delete', 'topic/renamed'));
+    expect(repo.git('branch', '--list', 'topic/renamed').trim()).toBe('');
+    expect(host.confirmCount).toBe(2);
+  });
+
+  it('把另一个分支切过去并变基到当前分支上', async () => {
+    const { app, repo } = await setup('branchy');
+    await app.sidebar.receive(branchAction('checkoutAndRebase', 'develop'));
+    expect(repo.git('symbolic-ref', '--short', 'HEAD').trim()).toBe('develop');
+    expect(repo.git('merge-base', '--is-ancestor', 'main', 'develop') ).toBe('');
+  });
+
+  it('比较分支、查看和工作区的差异', async () => {
+    const { app, last } = await setup('branchy');
+    await app.sidebar.receive(branchAction('compare', 'develop'));
+    expect(last('log', 'loadCommits')?.filters).toEqual({ branch: 'main..develop' });
+    expect(last('log', 'loadCommits')?.commits.map(item => item.subject)).toEqual(['chore: dev flag']);
+    await app.sidebar.receive(branchAction('diffWithWorkingTree', 'develop'));
+    expect(last('log', 'loadComparison')?.hash).toBe('develop');
+  });
+
+  it('stash：存入、查看、应用并删除', async () => {
+    const { app, host, repo, last } = await setup('dirty');
+    host.inputAnswer = 'wip';
+    await app.sidebar.receive({ type: 'repoAction', action: 'stash' });
+    expect(last('sidebar', 'loadRefs')?.stashes.map(entry => entry.message)).toEqual(['wip']);
+    expect(last('sidebar', 'loadChanges')?.changes).toEqual([]);
+
+    await app.sidebar.receive({ type: 'stashAction', action: 'view', ref: 'stash@{0}' });
+    expect(last('log', 'loadCommits')?.commits).toHaveLength(1);
+
+    await app.sidebar.receive({ type: 'stashAction', action: 'pop', ref: 'stash@{0}' });
+    expect(last('sidebar', 'loadRefs')?.stashes).toEqual([]);
+    expect(repo.read('src/main.ts')).toContain('const b = 20;');
+  });
+
+  it('合并出冲突时也刷新界面，显示合并进行中', async () => {
+    const { app, host, repo, last } = await setup('conflict');
+    repo.git('merge', '--abort');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive(branchAction('merge', 'feature/theirs'));
+    expect(host.errors).toHaveLength(1);
+    expect(last('sidebar', 'loadChanges')?.operation).toBe('merge');
   });
 });
 

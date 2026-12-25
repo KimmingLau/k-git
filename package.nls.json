@@ -5,5 +5,10 @@
   "command.refresh": "K-Git: Refresh",
   "command.fetchAll": "K-Git: Fetch All Remotes",
   "config.maxLogEntries": "Number of commits Git Log loads at a time",
-  "config.showAllBranches": "Show all branches in Git Log"
+  "config.showAllBranches": "Show all branches in Git Log",
+  "command.updateProject": "K-Git: Update Project",
+  "command.push": "K-Git: Push…",
+  "command.switchBranch": "K-Git: Switch Branch…",
+  "config.updateMethod": "How Update Project and Update bring in remote commits: merge or rebase",
+  "config.protectedBranches": "Branches that K-Git never offers to force-push"
 }

@@ -25,6 +25,22 @@ export class LogController extends Controller {
     await this.refresh();
   }
 
+  /** 显示 Log 面板并定位到某个提交（按提交号搜索） */
+  async showSearch(hash: string): Promise<void> {
+    this.filters = { search: hash };
+    this.limit = 0;
+    await this.app.host.revealView('log');
+    await this.refresh();
+  }
+
+  /** 显示 Log 面板，在详情里列出某个版本（提交、分支或 tag）和工作区之间有差异的文件 */
+  async showComparison(repository: Repository, ref: string): Promise<void> {
+    await this.app.host.revealView('log');
+    const files = await getChangedFiles(repository.git, ref);
+    this.shownFiles = { source: `${COMPARE_PREFIX}${ref}`, files };
+    this.send({ type: 'loadComparison', hash: ref, files });
+  }
+
   async refresh(): Promise<void> {
     const repository = this.app.repos.active;
     if (!repository || !this.connected) return;
@@ -66,12 +82,9 @@ export class LogController extends Controller {
         this.send({ type: 'loadCommitDetail', detail });
         return;
       }
-      case 'compareWithLocal': {
-        const files = await getChangedFiles(git, message.hash);
-        this.shownFiles = { source: `${COMPARE_PREFIX}${message.hash}`, files };
-        this.send({ type: 'loadComparison', hash: message.hash, files });
+      case 'compareWithLocal':
+        await this.showComparison(repository, message.hash);
         return;
-      }
       case 'getFileDiff':
         await this.openDiff(repository, message.hash, message.path);
         return;
@@ -123,7 +136,9 @@ export class LogController extends Controller {
           placeholder: 'v1.0.0',
         }))?.trim();
         if (!name) return;
-        await branches.createTag(git, name, message.hash);
+        const tagMessage = await host.input({ title: t('New tag on {0}', shortRef(message.hash)), prompt: t('Message (optional)') });
+        if (tagMessage === undefined) return;
+        await branches.createTag(git, name, message.hash, tagMessage.trim() || undefined);
         host.info(t('Created tag {0}', name));
         break;
       }

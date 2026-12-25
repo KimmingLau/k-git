@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { App } from './controllers/App';
+import { getBranches } from './git/branches';
 import { Repository, RepositoryManager, toRepoPath } from './git/RepositoryManager';
 import { getConflictedFiles } from './git/status';
 import { setLocale, t } from './i18n';
@@ -20,7 +21,7 @@ export async function activate(context: vscode.ExtensionContext) {
     return;
   }
 
-  const host = new VscodeHost(context.extensionUri);
+  const host = new VscodeHost(context.extensionUri, context.workspaceState);
   const app = new App(repos, host);
   host.bind(app);
 
@@ -43,10 +44,27 @@ export async function activate(context: vscode.ExtensionContext) {
       if (repos.active) return app.merge.show(repos.active, filePath);
     }),
     vscode.commands.registerCommand('git-plus.refreshBranches', () => app.refreshAll()),
-    vscode.commands.registerCommand('git-plus.fetchAll', () => app.sidebar.receive({ type: 'fetch' })),
+    vscode.commands.registerCommand('git-plus.fetchAll', () => app.sidebar.receive({ type: 'repoAction', action: 'fetch' })),
+    vscode.commands.registerCommand('git-plus.updateProject', () => app.sidebar.receive({ type: 'repoAction', action: 'update' })),
+    vscode.commands.registerCommand('git-plus.push', () => app.sidebar.receive({ type: 'repoAction', action: 'push' })),
+    vscode.commands.registerCommand('git-plus.switchBranch', () => switchBranch(app, repos)),
     vscode.workspace.onDidSaveTextDocument(document => app.diff.onFileSaved(document.uri.fsPath)),
     vscode.workspace.onDidOpenTextDocument(document => offerMergeEditor(document, repos)),
   );
+
+  // 状态栏上显示当前分支，点击可以切换
+  const branchItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
+  branchItem.command = 'git-plus.switchBranch';
+  const updateBranchItem = debounce(() => void showCurrentBranch(branchItem, repos), 300);
+  context.subscriptions.push(branchItem);
+  for (const repository of repos.all) {
+    const headWatcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(repository.gitDir), '{HEAD,refs/**,FETCH_HEAD}'));
+    headWatcher.onDidChange(updateBranchItem);
+    headWatcher.onDidCreate(updateBranchItem);
+    headWatcher.onDidDelete(updateBranchItem);
+    context.subscriptions.push(headWatcher);
+  }
+  updateBranchItem();
 
   console.log('K-Git: activated');
 }
@@ -98,6 +116,35 @@ async function offerMergeEditor(document: vscode.TextDocument, repos: Repository
   const action = await vscode.window.showInformationMessage(`K-Git: ${t('{0} has unresolved conflicts', relativePath)}`, openLabel);
   if (action === openLabel) {
     await vscode.commands.executeCommand('git-plus.openMerge', relativePath);
+  }
+}
+
+/** 在状态栏上显示当前分支，以及有多少提交待推送、待拉取 */
+async function showCurrentBranch(item: vscode.StatusBarItem, repos: RepositoryManager): Promise<void> {
+  const repository = repos.active;
+  if (!repository) return;
+  const current = (await getBranches(repository.git)).find(branch => branch.isHead);
+  const counts = [current?.ahead ? `↑${current.ahead}` : '', current?.behind ? `↓${current.behind}` : ''].filter(Boolean).join(' ');
+  item.text = `$(git-branch) ${current?.name ?? t('Detached HEAD')}${counts ? ` ${counts}` : ''}`;
+  item.tooltip = t('K-Git: Switch Branch');
+  item.show();
+}
+
+/** 弹出分支列表，选一个切换过去 */
+async function switchBranch(app: App, repos: RepositoryManager): Promise<void> {
+  const repository = repos.active;
+  if (!repository) return;
+  const all = await getBranches(repository.git);
+  const picked = await vscode.window.showQuickPick(
+    all.filter(branch => !branch.isHead).map(branch => ({
+      label: `${branch.isRemote ? '$(cloud)' : '$(git-branch)'} ${branch.name}`,
+      description: branch.lastCommitSubject,
+      branch,
+    })),
+    { title: t('K-Git: Switch Branch'), matchOnDescription: true },
+  );
+  if (picked) {
+    await app.sidebar.receive({ type: 'branchAction', action: 'checkout', name: picked.branch.name, remote: picked.branch.isRemote });
   }
 }
 

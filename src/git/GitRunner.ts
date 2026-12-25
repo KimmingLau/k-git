@@ -56,7 +56,9 @@ export class GitRunner {
           return;
         }
         const errorText = Buffer.concat(stderr).toString('utf8').trim();
-        reject(new GitError(errorText || `git ${args[0]} exited with code ${code}`, args, code, errorText));
+        // 合并冲突之类的说明 git 写在标准输出里，标准错误是空的
+        const outputText = Buffer.concat(stdout).toString('utf8').trim();
+        reject(new GitError(errorText || outputText || `git ${args[0]} exited with code ${code}`, args, code, errorText));
       });
       child.stdin.end(options.input);
     });

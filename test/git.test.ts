@@ -7,6 +7,7 @@ import { GraphLayout } from '../src/git/GraphLayout';
 import * as log from '../src/git/log';
 import * as merge from '../src/git/merge';
 import * as remote from '../src/git/remote';
+import * as stash from '../src/git/stash';
 import * as status from '../src/git/status';
 import { sharedScenario, useScenario } from './helpers';
 
@@ -223,31 +224,124 @@ describe('branches', () => {
     const { git } = useScenario('branchy');
     await branches.createBranch(git, 'topic/new', 'develop');
     expect(await branches.getCurrentBranch(git)).toBe('topic/new');
+    await branches.renameBranch(git, 'topic/new', 'topic/renamed');
+    expect(await branches.getCurrentBranch(git)).toBe('topic/renamed');
+    await branches.renameBranch(git, 'topic/renamed', 'topic/new');
     await branches.checkout(git, 'main');
     await branches.deleteBranch(git, 'topic/new', true);
     expect((await branches.getBranches(git)).map(branch => branch.name)).not.toContain('topic/new');
     await branches.deleteRemoteBranch(git, 'origin/feature/login');
     expect((await branches.getBranches(git)).map(branch => branch.name)).not.toContain('origin/feature/login');
+
+    // 检出远程分支：本地没有同名分支就新建并跟踪，已有就直接切过去
+    await branches.deleteBranch(git, 'develop', true);
+    expect(await branches.checkoutRemoteBranch(git, 'origin/develop', ['main'])).toBe('develop');
+    expect(await branches.getUpstream(git, 'develop')).toEqual({ remote: 'origin', branch: 'develop' });
   });
 });
 
 describe('remote', () => {
-  it('推送已有跟踪关系的分支', async () => {
+  it('推送前算出会推什么：已有跟踪关系的分支', async () => {
     const { git, repo } = useScenario('branchy');
-    expect(await remote.push(git)).toEqual({ remote: 'origin', branch: 'main', setUpstream: false });
+    const plan = await remote.planPush(git);
+    expect(plan).toEqual({
+      branch: 'main', remote: 'origin', remoteBranch: 'main', isNewBranch: false,
+      commits: ['feat: version 6 (not pushed)'], behind: 0,
+    });
+    await remote.push(git, plan);
     expect(repo.git('rev-parse', 'origin/main')).toBe(repo.git('rev-parse', 'main'));
+    expect((await remote.planPush(git)).commits).toEqual([]);
   });
 
   it('推送新分支时自动建立跟踪关系', async () => {
     const { git } = useScenario('branchy');
     await branches.createBranch(git, 'feature/new');
-    expect(await remote.push(git)).toEqual({ remote: 'origin', branch: 'feature/new', setUpstream: true });
+    const plan = await remote.planPush(git);
+    expect(plan).toMatchObject({ branch: 'feature/new', remote: 'origin', remoteBranch: 'feature/new', isNewBranch: true });
+    // 新分支要推的是远程还没有的提交
+    expect(plan.commits).toEqual(['feat: version 6 (not pushed)']);
+    await remote.push(git, plan);
     expect(await branches.getUpstream(git, 'feature/new')).toEqual({ remote: 'origin', branch: 'feature/new' });
+  });
+
+  it('远程有本地没有的提交时报告落后数量；强推用 --force-with-lease', async () => {
+    const { git, repo } = useScenario('branchy');
+    repo.git('reset', '--hard', 'HEAD~2');
+    repo.write('diverged.txt', 'x\n');
+    repo.commit('diverged');
+    const plan = await remote.planPush(git);
+    // 远程上多出来的是合并提交和它带进来的两个提交
+    expect(plan.behind).toBe(3);
+    await expect(remote.push(git, plan)).rejects.toThrow();
+    await remote.push(git, plan, { force: true });
+    expect(repo.git('rev-parse', 'origin/main')).toBe(repo.git('rev-parse', 'main'));
+  });
+
+  it('拉取：merge 或 rebase，本地未提交的改动自动保留', async () => {
+    const { git, repo } = useScenario('branchy');
+    // 让本地落后远程一个提交，同时工作区有没提交的改动
+    repo.git('push', 'origin', 'main');
+    repo.git('reset', '--hard', 'HEAD~1');
+    repo.write('README.md', '# local edit\n');
+    await remote.pull(git, 'rebase');
+    expect(repo.git('log', '-1', '--format=%s').trim()).toBe('feat: version 6 (not pushed)');
+    expect(repo.read('README.md')).toBe('# local edit\n');
+  });
+
+  it('不切换分支直接更新另一个分支；获取时清掉远程已删除的分支', async () => {
+    const { git, repo } = useScenario('branchy');
+    repo.git('branch', '-f', 'develop', 'develop~1');
+    await remote.updateBranch(git, 'develop');
+    expect(repo.git('rev-parse', 'develop')).toBe(repo.git('rev-parse', 'origin/develop'));
+
+    repo.git('push', 'origin', '--delete', 'feature/login');
+    repo.git('update-ref', 'refs/remotes/origin/feature/login', 'HEAD');
+    await remote.fetchAll(git);
+    expect((await branches.getBranches(git)).map(branch => branch.name)).not.toContain('origin/feature/login');
   });
 
   it('没有远程仓库时给出明确报错', async () => {
     const { git } = sharedScenario('linear');
-    await expect(remote.push(git)).rejects.toThrow('no remote configured');
+    await expect(remote.planPush(git)).rejects.toThrow('no remote configured');
+  });
+});
+
+describe('tags 和 stash', () => {
+  it('新建轻量和带说明的 tag、列出、推送、删除', async () => {
+    const { git, repo } = useScenario('branchy');
+    await branches.createTag(git, 'v2.0.0', 'HEAD');
+    await branches.createTag(git, 'v2.1.0', 'HEAD', 'release notes');
+    expect(repo.git('cat-file', '-t', 'v2.0.0').trim()).toBe('commit');
+    expect(repo.git('cat-file', '-t', 'v2.1.0').trim()).toBe('tag');
+    expect((await branches.getTags(git)).map(tag => tag.name).sort()).toEqual(['v1.0.0', 'v2.0.0', 'v2.1.0']);
+    await remote.pushTag(git, 'v2.0.0');
+    expect(repo.git('ls-remote', '--tags', 'origin')).toContain('refs/tags/v2.0.0');
+    await remote.deleteRemoteTag(git, 'v2.0.0');
+    expect(repo.git('ls-remote', '--tags', 'origin')).not.toContain('refs/tags/v2.0.0');
+    await branches.deleteTag(git, 'v2.0.0');
+    expect((await branches.getTags(git)).map(tag => tag.name)).not.toContain('v2.0.0');
+  });
+
+  it('stash：列出、存入（含未跟踪文件）、应用、删除、建分支', async () => {
+    const { git, repo } = useScenario('stash');
+    expect((await stash.getStashes(git)).map(entry => [entry.ref, entry.message])).toEqual([
+      ['stash@{0}', 'second stash'], ['stash@{1}', 'first stash'],
+    ]);
+    repo.write('untracked.txt', 'new\n');
+    await stash.stashChanges(git, 'with untracked');
+    expect(repo.git('status', '--short').trim()).toBe('');
+    await stash.popStash(git, 'stash@{0}');
+    expect(repo.read('untracked.txt')).toBe('new\n');
+    repo.remove('untracked.txt');
+
+    await stash.applyStash(git, 'stash@{1}');
+    expect(repo.read('src/app.ts')).toContain('version = 100');
+    repo.git('checkout', '--', '.');
+    await stash.dropStash(git, 'stash@{1}');
+    expect(await stash.getStashes(git)).toHaveLength(1);
+    await stash.branchFromStash(git, 'from-stash', 'stash@{0}');
+    expect(await branches.getCurrentBranch(git)).toBe('from-stash');
+    expect(await stash.getStashes(git)).toEqual([]);
   });
 });
 

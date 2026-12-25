@@ -12,7 +12,7 @@ export class VscodeHost implements Host {
   /** 当前打开着的 diff / merge 编辑器标签页 */
   private readonly panels = new Map<ViewName, vscode.WebviewPanel>();
 
-  constructor(private readonly extensionUri: vscode.Uri) {}
+  constructor(private readonly extensionUri: vscode.Uri, private readonly workspaceState: vscode.Memento) {}
 
   /** App 创建后调用：打开 diff / merge 面板时需要找到对应的控制器 */
   bind(app: App): void {
@@ -65,6 +65,14 @@ export class VscodeHost implements Host {
 
   setting<T>(key: string, fallback: T): T {
     return vscode.workspace.getConfiguration('git-plus').get<T>(key, fallback);
+  }
+
+  getState<T>(key: string, fallback: T): T {
+    return this.workspaceState.get<T>(key, fallback);
+  }
+
+  setState(key: string, value: unknown): void {
+    void this.workspaceState.update(key, value);
   }
 
   async revealView(view: ViewName, title?: string): Promise<void> {

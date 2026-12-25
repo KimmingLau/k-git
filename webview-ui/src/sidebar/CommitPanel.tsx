@@ -337,6 +337,8 @@ function CommitBox({ includedCount, operation }: { includedCount: number; operat
     const anchor = event.currentTarget.getBoundingClientRect();
     menu.open({ clientX: anchor.left, clientY: anchor.top, preventDefault: () => undefined }, [
       { label: t('Sign-off Commit'), icon: signoff ? 'check' : 'blank', onSelect: () => setSignoff(!signoff) },
+      'separator',
+      { label: t('Stash Changes…'), icon: 'archive', onSelect: () => postMessage({ type: 'repoAction', action: 'stash' }) },
     ]);
   };
 

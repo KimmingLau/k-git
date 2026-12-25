@@ -37,3 +37,5 @@ html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 .kg-row.is-static { cursor: default; color: var(--kg-muted); font-weight: 400; }
 .kg-row.is-static:hover { background: transparent; }
 .kg-row .codicon.is-current { color: var(--kg-accent); }
+.branch-search { padding: 0 var(--kg-panel-pad) 6px; flex-shrink: 0; }
+.branch-search .kg-input { border-radius: 999px; }

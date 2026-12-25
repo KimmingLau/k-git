@@ -39,6 +39,7 @@ function broadcast(channel: Channel, payload: unknown): void {
 class HarnessHost implements Host {
   private nextDialogId = 1;
   private readonly pendingDialogs = new Map<number, (value: unknown) => void>();
+  private readonly state = new Map<string, unknown>();
 
   info(message: string): void {
     broadcast('shell', { kind: 'toast', level: 'info', message });
@@ -75,6 +76,14 @@ class HarnessHost implements Host {
 
   setting<T>(_key: string, fallback: T): T {
     return fallback;
+  }
+
+  getState<T>(key: string, fallback: T): T {
+    return (this.state.get(key) as T | undefined) ?? fallback;
+  }
+
+  setState(key: string, value: unknown): void {
+    this.state.set(key, value);
   }
 
   async revealView(view: ViewName, title?: string): Promise<void> {

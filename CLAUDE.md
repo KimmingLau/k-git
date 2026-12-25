@@ -48,7 +48,7 @@ Three layers. Only the outermost one imports `vscode`.
 ### Git layer — `src/git/` (no vscode dependency)
 - **`GitRunner.ts`** — spawns `git` in a repo directory. `run`/`runBuffer`/`tryRun`; `write()` queues mutating commands so they never run concurrently.
 - **`RepositoryManager.ts`** — discovers repositories (workspace folders, their direct subfolders, submodules) and tracks the active one. A `Repository` is `{ id, root, gitDir, name, git }`.
-- **Domain modules** — plain functions taking a `GitRunner`: `status.ts`, `changes.ts` (local changes vs HEAD, rollback, ignore), `commit.ts`, `operation.ts` (merge/rebase/cherry-pick/revert in progress), `log.ts`, `branches.ts`, `remote.ts`, `merge.ts`.
+- **Domain modules** — plain functions taking a `GitRunner`: `status.ts`, `changes.ts` (local changes vs HEAD, rollback, ignore), `commit.ts`, `operation.ts` (merge/rebase/cherry-pick/revert in progress), `log.ts`, `branches.ts` (branches and tags), `remote.ts`, `stash.ts`, `diffContent.ts`, `merge.ts`.
 - **Commit model (IDEA style)** — checkboxes only mark files; the index is ignored. `commit.commitChanges` builds a temporary index (`GIT_INDEX_FILE`) from HEAD plus the checked files, commits with it (hooks run), then syncs the real index for the committed paths. While a merge is in progress `commitAll` is used instead. Parsers use NUL/control-character separated output (`-z`), never line-based porcelain.
 - **`GraphLayout.ts`** — lane assignment for the commit graph.
 - **`types.ts`** — the single source of types and IPC messages. `webview-ui/src/shared/types.ts` only re-exports it.
@@ -57,6 +57,7 @@ Three layers. Only the outermost one imports `vscode`.
 - **`host.ts`** — the `Host` interface: everything a controller needs from the environment (info/error, confirm, input, pick, progress, open file, settings, reveal/close view).
 - **`Controller.ts`** — base class. `connect(sink)` / `receive(message)` / `refresh()`. Errors are reported through `Host.error` and an `operationResult`; messages carrying `requestId` get a `requestDone` reply.
 - **`SidebarController`**, **`LogController`**, **`DiffController`**, **`MergeController`** — one per webview. **`App.ts`** wires them together.
+- **`RefActions.ts`** — branch / tag / stash / remote operations (`app.refs`): asks the user through `Host`, runs git, reports the result. Used by the sidebar's `branchAction` / `tagAction` / `stashAction` / `repoAction` messages, the status-bar branch switcher and "Commit and Push". Push always goes through `remote.planPush` so the user sees target and commit count first; force push uses `--force-with-lease` and is never offered for `protectedBranches`.
 - Confirmation and input dialogs are always shown by the host (`host.confirm` / `host.input`). Never use `confirm()` / `prompt()` in a webview: VSCode blocks them.
 
 ### VSCode glue — `src/extension.ts`, `src/vscode/`
@@ -112,4 +113,4 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - Fix a defect by first adding a failing test.
 
 ### Roadmap
-The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel), phase 3 (CodeMirror diff viewer, per-chunk commit). phase 4 (log). Not done yet: ignore-whitespace toggle and "open in native diff" (phase 3); branch tree inside the log and path-filter UI (come with phases 5 and 8). Next: phase 5 (branches, remotes, stash, tags), then merge editor, interactive rebase, annotate, multi-repo UI.
+The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel), phase 3 (CodeMirror diff viewer, per-chunk commit). phase 4 (log), phase 5 (branch tree with search and favorites, push / pull / update project / fetch, stash, tags, status-bar branch switcher). Not done yet: ignore-whitespace toggle and "open in native diff" (phase 3); branch tree inside the log panel; a rich push dialog (currently a pick list showing target, commit count and the first commit subjects); cancelling long operations. Not yet verified in a real editor: phases 2–5 (only in the browser harness). Next: phase 6 (merge editor), then interactive rebase, annotate / file history, multi-repo UI.

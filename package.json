@@ -44,6 +44,18 @@
       {
         "command": "git-plus.fetchAll",
         "title": "%command.fetchAll%"
+      },
+      {
+        "command": "git-plus.updateProject",
+        "title": "%command.updateProject%"
+      },
+      {
+        "command": "git-plus.push",
+        "title": "%command.push%"
+      },
+      {
+        "command": "git-plus.switchBranch",
+        "title": "%command.switchBranch%"
       }
     ],
     "viewsContainers": {
@@ -112,6 +124,18 @@
           "type": "boolean",
           "default": true,
           "description": "%config.showAllBranches%"
+        },
+        "git-plus.updateMethod": {
+          "type": "string",
+          "enum": ["merge", "rebase"],
+          "default": "merge",
+          "description": "%config.updateMethod%"
+        },
+        "git-plus.protectedBranches": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["main", "master"],
+          "description": "%config.protectedBranches%"
         }
       }
     }

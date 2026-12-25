@@ -1,5 +1,5 @@
 import { GitRunner } from './GitRunner';
-import { BranchInfo } from './types';
+import { BranchInfo, TagInfo } from './types';
 
 const LOCAL_PREFIX = 'refs/heads/';
 const REMOTE_PREFIX = 'refs/remotes/';
@@ -80,10 +80,52 @@ export function merge(git: GitRunner, branch: string): Promise<string> {
   return git.write(() => git.run(['merge', branch]));
 }
 
-export function rebase(git: GitRunner, onto: string): Promise<string> {
-  return git.write(() => git.run(['rebase', onto]));
+/** 变基到 onto 上。传了 branch 就先切到那个分支再变基，不传则变基当前分支 */
+export function rebase(git: GitRunner, onto: string, branch?: string): Promise<string> {
+  return git.write(() => git.run(branch ? ['rebase', onto, branch] : ['rebase', onto]));
 }
 
-export function createTag(git: GitRunner, name: string, hash: string): Promise<string> {
-  return git.write(() => git.run(['tag', name, hash]));
+
+export function renameBranch(git: GitRunner, oldName: string, newName: string): Promise<string> {
+  return git.write(() => git.run(['branch', '-m', oldName, newName]));
+}
+
+/** 丢弃本地改动，强行切换到某个分支或提交 */
+export function forceCheckout(git: GitRunner, ref: string): Promise<string> {
+  return git.write(() => git.run(['checkout', '-f', ref, '--']));
+}
+
+/**
+ * 检出一个远程分支（例如 origin/feature/x）：
+ * 本地已有同名分支就直接切过去，否则新建一个跟踪它的本地分支。
+ */
+export async function checkoutRemoteBranch(git: GitRunner, remoteBranch: string, existingLocal: string[]): Promise<string> {
+  const localName = remoteBranch.slice(remoteBranch.indexOf('/') + 1);
+  if (existingLocal.includes(localName)) {
+    await checkout(git, localName);
+  } else {
+    await git.write(() => git.run(['checkout', '-b', localName, '--track', remoteBranch]));
+  }
+  return localName;
+}
+
+/** 列出所有 tag，新的在前 */
+export async function getTags(git: GitRunner): Promise<TagInfo[]> {
+  const output = await git.run([
+    'for-each-ref', '--sort=-creatordate', '--format=%(refname:short)%00%(objectname:short)%00%(contents:subject)', 'refs/tags',
+  ]);
+  return output.split('\n').filter(Boolean).map(line => {
+    const [name, hash, subject] = line.split('\0');
+    return { name, hash, subject };
+  });
+}
+
+/** 新建 tag；带说明时建的是有说明的 tag（annotated），否则是轻量 tag */
+export function createTag(git: GitRunner, name: string, target: string, message?: string): Promise<string> {
+  const args = message ? ['tag', '-a', name, target, '-F', '-'] : ['tag', name, target];
+  return git.write(() => git.run(args, { input: message }));
+}
+
+export function deleteTag(git: GitRunner, name: string): Promise<string> {
+  return git.write(() => git.run(['tag', '-d', name]));
 }
