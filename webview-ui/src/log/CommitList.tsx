@@ -129,16 +129,20 @@ export default function CommitList() {
               onContextMenu={event => onContextMenu(event, commit)}
             >
               <Graph commit={commit} width={width} height={ROW_HEIGHT} isFirst={item.index === 0} />
-              {commit.refs.map(ref => (
-                <Chip
-                  key={`${ref.kind}:${ref.name}`}
-                  icon={REF_ICONS[ref.kind]}
-                  lane={laneColor(commit.laneColor)}
-                  kind={ref.current ? 'head' : ref.kind === 'tag' ? 'tag' : undefined}
-                >
-                  {ref.name}
-                </Chip>
-              ))}
+              {commit.refs.length > 0 && (
+                <span className="commit-refs">
+                  {commit.refs.map(ref => (
+                    <Chip
+                      key={`${ref.kind}:${ref.name}`}
+                      icon={REF_ICONS[ref.kind]}
+                      lane={laneColor(commit.laneColor)}
+                      kind={ref.current ? 'head' : ref.kind === 'tag' ? 'tag' : undefined}
+                    >
+                      {ref.name}
+                    </Chip>
+                  ))}
+                </span>
+              )}
               <span className={`kg-label${commit.isHead ? ' is-strong' : ''}`} title={commit.subject}>{commit.subject}</span>
               <span className="kg-desc commit-author" title={commit.authorEmail}>{commit.author}</span>
               <span className="kg-desc commit-time">{formatShortTime(commit.timestamp)}</span>

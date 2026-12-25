@@ -25,7 +25,9 @@ body.kg-root { background: var(--vscode-panel-background, var(--kg-surface)); --
 /* ── 提交列表 ── */
 .commit-list { flex: 1; min-height: 0; overflow-y: auto; outline: none; }
 .commit-row { gap: 6px; padding-left: 2px; }
-.commit-row .kg-label { flex: 1; }
+/* 面板窄的时候，标签和标题按各自宽度一起收缩，标签不会把标题挤没 */
+.commit-refs { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.commit-row .kg-label { flex: 1 1 auto; }
 .commit-author { width: 110px; flex-shrink: 0; }
 .commit-time { width: 96px; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
