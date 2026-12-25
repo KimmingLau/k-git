@@ -1,5 +1,6 @@
 import { getCurrentBranch, getUpstream } from './branches';
 import { GitRunner } from './GitRunner';
+import { t } from '../i18n';
 
 /** 列出配置的远程仓库名 */
 export async function getRemotes(git: GitRunner): Promise<string[]> {
@@ -9,7 +10,7 @@ export async function getRemotes(git: GitRunner): Promise<string[]> {
 /** 没有跟踪关系时默认用哪个远程：有 origin 用 origin，否则用第一个 */
 async function getDefaultRemote(git: GitRunner): Promise<string> {
   const remotes = await getRemotes(git);
-  if (remotes.length === 0) throw new Error('这个仓库没有配置远程仓库');
+  if (remotes.length === 0) throw new Error(t('This repository has no remote configured'));
   return remotes.includes('origin') ? 'origin' : remotes[0];
 }
 
@@ -27,7 +28,7 @@ export interface PushResult {
  */
 export async function push(git: GitRunner, options: { branch?: string; force?: boolean } = {}): Promise<PushResult> {
   const branch = options.branch ?? await getCurrentBranch(git);
-  if (!branch) throw new Error('当前不在任何分支上，无法推送');
+  if (!branch) throw new Error(t('HEAD is detached; there is no branch to push'));
   const upstream = await getUpstream(git, branch);
   const remote = upstream?.remote ?? await getDefaultRemote(git);
   const args = ['push'];
@@ -46,7 +47,7 @@ export function pull(git: GitRunner): Promise<string> {
 /** 不切换分支，直接把一个非当前的本地分支快进到它跟踪的远程分支 */
 export async function updateBranch(git: GitRunner, branch: string): Promise<void> {
   const upstream = await getUpstream(git, branch);
-  if (!upstream) throw new Error(`分支 ${branch} 没有跟踪的远程分支`);
+  if (!upstream) throw new Error(t('Branch {0} has no upstream branch', branch));
   await git.write(() => git.run(['fetch', upstream.remote, `${upstream.branch}:${branch}`]));
 }
 

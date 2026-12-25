@@ -48,8 +48,8 @@
 .kg-group-row { font-weight: 600; }
 
 /* 文件状态：文件名跟着状态变色，右侧不再放单独的字母列 */
-.kg-row.is-modified .kg-label { color: var(--kg-modified); }
-.kg-row.is-added .kg-label { color: var(--kg-added); }
+.kg-row.is-modified .kg-label, .kg-row.is-renamed .kg-label { color: var(--kg-modified); }
+.kg-row.is-added .kg-label, .kg-row.is-untracked .kg-label { color: var(--kg-added); }
 .kg-row.is-deleted .kg-label { color: var(--kg-deleted); text-decoration: line-through; }
 .kg-row.is-conflict .kg-label { color: var(--kg-conflict); }
 .kg-count-up { color: var(--kg-added); font-size: 0.92em; }
@@ -69,6 +69,7 @@
   border-left: 2px solid var(--kg-accent-fg); border-bottom: 2px solid var(--kg-accent-fg);
   transform: rotate(-45deg);
 }
+.kg-check.is-disabled { opacity: 0.4; cursor: default; }
 .kg-check.is-mixed::after { content: ''; width: 8px; height: 2px; border-radius: 1px; background: var(--kg-accent-fg); }
 
 /* ── 标签（分支、tag）：颜色取自它所在的图线 ── */
@@ -106,6 +107,7 @@
   transition: background var(--kg-ease), color var(--kg-ease);
 }
 .kg-icon-button:hover { background: var(--kg-hover); color: var(--kg-fg); }
+.kg-icon-button.is-active { color: var(--kg-accent); background: var(--kg-accent-soft); }
 
 /* ── 输入框 ── */
 .kg-input {
@@ -132,10 +134,11 @@ textarea.kg-input { resize: none; line-height: 1.5; display: block; }
   cursor: pointer; white-space: nowrap;
 }
 .kg-menu-item .codicon { font-size: 15px; color: var(--kg-muted); }
-.kg-menu-item:hover, .kg-menu-item.is-active { background: var(--kg-accent); color: var(--kg-accent-fg); }
-.kg-menu-item:hover .codicon, .kg-menu-item.is-active .codicon,
-.kg-menu-item:hover .kg-shortcut, .kg-menu-item.is-active .kg-shortcut { color: inherit; }
-.kg-menu-item.is-danger:not(:hover) { color: var(--kg-deleted); }
+.kg-menu-item.is-active { background: var(--kg-accent); color: var(--kg-accent-fg); }
+.kg-menu-item.is-active .codicon, .kg-menu-item.is-active .kg-shortcut { color: inherit; }
+.kg-menu-item.is-danger:not(:hover):not(.is-active) { color: var(--kg-deleted); }
+.kg-menu-item.is-disabled { opacity: 0.45; cursor: default; background: transparent; color: inherit; }
+.kg-menu-item span:not(.codicon):not(.kg-shortcut) { overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
 .kg-shortcut { margin-left: auto; padding-left: 20px; color: var(--kg-muted); font-size: 0.92em; }
 .kg-menu-separator { height: 1px; margin: 5px 8px; background: var(--kg-border); }
 

@@ -1,4 +1,4 @@
-// Shared types between extension host and webview
+// 扩展和 webview 共用的类型。只在这里维护一份。
 
 export interface CommitNode {
   hash: string;
@@ -29,12 +29,6 @@ export interface MergeLine {
   color: string;
 }
 
-export interface GraphColumn {
-  lane: number;
-  color: string;
-  active: boolean; // is there a branch passing through this row?
-}
-
 export interface CommitDetail {
   hash: string;
   subject: string;
@@ -53,7 +47,6 @@ export interface ChangedFile {
   oldPath?: string;
   insertions: number;
   deletions: number;
-  diff?: string;
 }
 
 export interface BranchInfo {
@@ -68,6 +61,7 @@ export interface BranchInfo {
   lastCommitDate: string;
 }
 
+/** git status 里的一条记录 */
 export interface StatusFile {
   path: string;
   /** 重命名或复制时的原路径 */
@@ -81,12 +75,27 @@ export interface StatusFile {
 
 export type FileStatus = '?' | 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | ' ';
 
+export type ChangeKind = 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked' | 'conflict';
+
+/** 提交面板里的一个改动文件（工作区对比最近一次提交） */
+export interface ChangeEntry {
+  path: string;
+  /** 重命名时的原路径 */
+  oldPath?: string;
+  kind: ChangeKind;
+  /** 是否勾选了要提交 */
+  included: boolean;
+}
+
+/** 仓库停在一个没做完的操作上 */
+export type OperationKind = 'merge' | 'rebase' | 'cherry-pick' | 'revert';
+
 export interface MergeConflict {
   path: string;
   ours: string;
   base: string;
   theirs: string;
-  raw: string; // file on disk with conflict markers (<<<<<<< / ======= / >>>>>>>)
+  raw: string; // 带冲突标记（<<<<<<< / ======= / >>>>>>>）的合并文本
 }
 
 /** 每条 webview 消息都可以附带的信息：目标仓库和请求编号 */
@@ -97,65 +106,62 @@ export interface MessageEnvelope {
   requestId?: number;
 }
 
-// Messages from extension to webview
+// 扩展 → webview
 export type ExtensionMessage =
   | { type: 'loadCommits'; commits: CommitNode[]; totalCount: number }
   | { type: 'loadCommitDetail'; detail: CommitDetail }
-  | { type: 'loadFileDiff'; path: string; diff: string }
-  | { type: 'loadStatus'; files: StatusFile[] }
+  | { type: 'loadChanges'; changes: ChangeEntry[]; operation?: OperationKind; branch?: string }
   | { type: 'loadBranches'; branches: BranchInfo[] }
-  | { type: 'loadLogBranches'; branches: BranchInfo[] }
   | { type: 'loadMergeConflict'; conflict: MergeConflict }
   | { type: 'operationResult'; success: boolean; message: string }
   | { type: 'setLoading'; loading: boolean }
   | { type: 'setActiveBranch'; branch: string }
-  | { type: 'loadDiff'; path: string; hash: string; raw: string; isStaged: boolean }
-  | { type: 'setAllHunksSelected'; checked: boolean }
-  | { type: 'fileHunkSelection'; path: string; selectedCount: number; totalCount: number }
+  | { type: 'loadDiff'; path: string; hash: string; raw: string }
   | { type: 'loadLastCommitMessage'; message: string }
+  | { type: 'loadMessageHistory'; messages: string[] }
   | { type: 'requestDone'; requestId: number; success: boolean; message?: string };
 
-// Messages from webview to extension
+// webview → 扩展
 export type WebviewMessage =
   | { type: 'ready' }
-  | { type: 'getCommits'; branch?: string; author?: string; search?: string; maxCount?: number }
-  | { type: 'getLogBranches' }
-  | { type: 'getCommitDetail'; hash: string }
-  | { type: 'getFileDiff'; hash: string; path: string }
-  | { type: 'getStatus' }
-  | { type: 'getBranches' }
-  | { type: 'stageFile'; path: string }
-  | { type: 'unstageFile'; path: string; isNew?: boolean }
-  | { type: 'intentToAdd'; path: string }
-  | { type: 'deleteFile'; path: string }
-  | { type: 'rollbackFile'; path: string; staged: boolean }
-  | { type: 'stageAll' }
-  | { type: 'unstageAll' }
-  | { type: 'commit'; message: string; amend?: boolean; signoff?: boolean }
-  | { type: 'commitAndPush'; message: string; amend?: boolean; signoff?: boolean }
+  // 提交面板
+  | { type: 'setIncluded'; paths: string[]; included: boolean }
+  | { type: 'commitChanges'; message: string; amend?: boolean; signoff?: boolean; push?: boolean }
+  | { type: 'showChangeDiff'; path: string }
+  | { type: 'openFile'; path: string }
+  | { type: 'rollbackChanges'; paths: string[] }
+  | { type: 'deleteFiles'; paths: string[] }
+  | { type: 'ignoreFiles'; paths: string[] }
+  | { type: 'getLastCommitMessage' }
+  | { type: 'getMessageHistory' }
+  | { type: 'operationAction'; action: 'continue' | 'abort' | 'skip' }
+  | { type: 'openMergeForFile'; path: string }
+  // 分支
   | { type: 'checkout'; ref: string }
-  | { type: 'createBranch'; name: string; from?: string }
+  | { type: 'showCreateBranchInputFrom'; from: string }
   | { type: 'deleteBranch'; name: string; force?: boolean; remote?: boolean }
   | { type: 'merge'; branch: string }
   | { type: 'rebase'; branch: string }
+  | { type: 'push'; branch?: string }
+  | { type: 'pull'; branch?: string }
+  | { type: 'fetch' }
+  // Log
+  | { type: 'getCommits'; branch?: string; author?: string; search?: string }
+  | { type: 'getCommitDetail'; hash: string }
+  | { type: 'getFileDiff'; hash: string; path: string }
   | { type: 'cherryPick'; hash: string }
   | { type: 'revert'; hash: string }
   | { type: 'showResetPicker'; hash: string }
   | { type: 'showCreateBranchInput'; hash: string }
-  | { type: 'showCreateBranchInputFrom'; from: string }
   | { type: 'showCreateTagInput'; hash: string }
-  | { type: 'push'; remote?: string; branch?: string; force?: boolean }
-  | { type: 'pull'; remote?: string; branch?: string }
-  | { type: 'fetch'; remote?: string; all?: boolean }
-  | { type: 'openMergeForFile'; path: string }
-  | { type: 'saveMergeResult'; path: string; content: string }
-  | { type: 'markResolved'; path: string }
-  | { type: 'hunkSelectionChange'; path: string; selectedCount: number; totalCount: number }
-  | { type: 'revertHunk'; path: string; hash: string; isStaged: boolean; hunkPatch: string }
+  // Diff
+  | { type: 'revertHunk'; path: string; hunkPatch: string }
   | { type: 'navigateToChange'; path: string; line: number }
   | { type: 'openInEditor'; path: string }
   | { type: 'openAdjacentFileDiff'; direction: 'prev' | 'next' }
-  | { type: 'getLastCommitMessage' }
+  // 合并编辑器
+  | { type: 'saveMergeResult'; path: string; content: string }
+  | { type: 'markResolved'; path: string }
   | { type: 'openAdjacentFileMerge'; direction: 'prev' | 'next' }
   | { type: 'applyAndContinue'; path: string; content: string }
   | { type: 'closeView' };

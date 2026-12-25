@@ -1,196 +1,84 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { postMessage } from '../shared/vscodeApi';
-import { useStore } from './App';
+import React from 'react';
+import { t } from '../shared/i18n';
 import { BranchInfo } from '../shared/types';
-
-interface CtxMenu { branch: BranchInfo; x: number; y: number; }
+import { Icon, IconButton, MenuEntry, useContextMenu } from '../shared/ui';
+import { postMessage } from '../shared/vscodeApi';
+import { useStore } from './store';
 
 export default function BranchSection() {
   const { branches } = useStore();
-  const [expanded, setExpanded] = useState(true);
-  const [ctxMenu, setCtxMenu] = useState<CtxMenu | null>(null);
+  const menu = useContextMenu();
+  const local = branches.filter(branch => !branch.isRemote);
+  const remote = branches.filter(branch => branch.isRemote);
+  const currentName = local.find(branch => branch.isHead)?.name;
 
-  const local = branches.filter(b => !b.isRemote);
-  const remote = branches.filter(b => b.isRemote);
-
-  useEffect(() => {
-    if (!ctxMenu) return;
-    const close = () => setCtxMenu(null);
-    window.addEventListener('click', close);
-    window.addEventListener('contextmenu', close);
-    return () => {
-      window.removeEventListener('click', close);
-      window.removeEventListener('contextmenu', close);
-    };
-  }, [ctxMenu]);
-
-  const onCtx = (e: React.MouseEvent, b: BranchInfo) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setCtxMenu({ branch: b, x: e.clientX, y: e.clientY });
-  };
-
-  const doAction = (action: string, b: BranchInfo) => {
-    setCtxMenu(null);
-    switch (action) {
-      case 'checkout': postMessage({ type: 'checkout', ref: b.name }); break;
-      case 'new-branch': {
-        postMessage({ type: 'showCreateBranchInputFrom', from: b.name });
-        break;
-      }
-      // 确认框由扩展侧弹出：webview 里的 confirm() 会被拦截
-      case 'merge': postMessage({ type: 'merge', branch: b.name }); break;
-      case 'rebase': postMessage({ type: 'rebase', branch: b.name }); break;
-      case 'push': postMessage({ type: 'push', branch: b.name }); break;
-      case 'pull': postMessage({ type: 'pull', branch: b.name }); break;
-      case 'delete':
-        postMessage({ type: 'deleteBranch', name: b.name, force: false, remote: b.isRemote });
-        break;
-      case 'delete-force':
-        postMessage({ type: 'deleteBranch', name: b.name, force: true, remote: b.isRemote });
-        break;
-      case 'log':
-        // 打开 Log 面板并过滤到该分支
-        postMessage({ type: 'getCommits', branch: b.name });
-        break;
+  const buildMenu = (branch: BranchInfo): MenuEntry[] => {
+    const name = branch.name;
+    const items: MenuEntry[] = [
+      { label: t('Checkout'), icon: 'check', disabled: branch.isHead, onSelect: () => postMessage({ type: 'checkout', ref: name }) },
+      { label: t('New Branch from "{0}"…', name), icon: 'git-branch', onSelect: () => postMessage({ type: 'showCreateBranchInputFrom', from: name }) },
+      { label: t('Show Log'), icon: 'git-commit', onSelect: () => postMessage({ type: 'getCommits', branch: name }) },
+    ];
+    if (!branch.isHead && currentName) {
+      items.push(
+        'separator',
+        { label: t('Merge "{0}" into "{1}"', name, currentName), icon: 'git-merge', onSelect: () => postMessage({ type: 'merge', branch: name }) },
+        { label: t('Rebase "{0}" onto "{1}"', currentName, name), icon: 'git-pull-request', onSelect: () => postMessage({ type: 'rebase', branch: name }) },
+      );
     }
+    // 推送、拉取、强制删除只对本地分支有意义
+    if (!branch.isRemote) {
+      items.push(
+        'separator',
+        { label: t('Push'), icon: 'repo-push', onSelect: () => postMessage({ type: 'push', branch: name }) },
+        { label: t('Pull'), icon: 'repo-pull', disabled: !branch.upstream, onSelect: () => postMessage({ type: 'pull', branch: name }) },
+      );
+    }
+    items.push('separator', {
+      label: t('Delete…'), icon: 'trash', danger: true, disabled: branch.isHead,
+      onSelect: () => postMessage({ type: 'deleteBranch', name, remote: branch.isRemote }),
+    });
+    if (!branch.isRemote) {
+      items.push({
+        label: t('Force Delete…'), icon: 'trash', danger: true, disabled: branch.isHead,
+        onSelect: () => postMessage({ type: 'deleteBranch', name, force: true }),
+      });
+    }
+    return items;
   };
 
+  const renderBranch = (branch: BranchInfo) => (
+    <div
+      key={branch.name}
+      className="kg-row"
+      style={{ ['--depth' as string]: 1 }}
+      title={branch.lastCommitSubject}
+      onClick={() => postMessage({ type: 'getCommits', branch: branch.name })}
+      onContextMenu={event => menu.open(event, buildMenu(branch))}
+    >
+      <Icon name={branch.isHead ? 'star-full' : branch.isRemote ? 'cloud' : 'git-branch'} className={branch.isHead ? 'is-current' : ''} />
+      <span className={`kg-label${branch.isHead ? ' is-strong' : ''}`}>{branch.name}</span>
+      <span className="kg-end">
+        {branch.ahead > 0 && <span className="kg-count-up" title={t('{0} commits to push', branch.ahead)}>↑{branch.ahead}</span>}
+        {branch.behind > 0 && <span className="kg-count-down" title={t('{0} commits to pull', branch.behind)}>↓{branch.behind}</span>}
+      </span>
+    </div>
+  );
+
   return (
-    <div className="section">
-      <div className="section-header" onClick={() => setExpanded(!expanded)}>
-        <span className="caret">{expanded ? '▾' : '▸'}</span>
-        <span className="section-title">Branches</span>
-        <button
-          className="icon-btn"
-          title="Fetch All"
-          onClick={e => { e.stopPropagation(); postMessage({ type: 'fetch', all: true }); }}
-        >↓</button>
+    <div className="branch-section">
+      <div className="kg-section-title">
+        {t('Branches')}
+        <span className="kg-spacer" />
+        <IconButton icon="repo-fetch" title={t('Fetch All Remotes')} onClick={() => postMessage({ type: 'fetch' })} />
       </div>
-
-      {expanded && (
-        <>
-          {local.length > 0 && <GroupLabel label="LOCAL BRANCHES" />}
-          {local.map(b => (
-            <BranchRow key={b.name} branch={b}
-              onClick={() => doAction('log', b)}
-              onContextMenu={e => onCtx(e, b)}
-            />
-          ))}
-          {remote.length > 0 && <GroupLabel label="REMOTE BRANCHES" />}
-          {remote.map(b => (
-            <BranchRow key={b.name} branch={b}
-              onClick={() => doAction('log', b)}
-              onContextMenu={e => onCtx(e, b)}
-            />
-          ))}
-        </>
-      )}
-
-      {/* 右键菜单 */}
-      {ctxMenu && (
-        <ContextMenu
-          branch={ctxMenu.branch}
-          currentBranch={branches.find(b => b.isHead)?.name ?? 'current'}
-          x={ctxMenu.x}
-          y={ctxMenu.y}
-          onAction={doAction}
-        />
-      )}
-    </div>
-  );
-}
-
-function GroupLabel({ label }: { label: string }) {
-  return (
-    <div className="group-label">{label}</div>
-  );
-}
-
-function BranchRow({ branch, onClick, onContextMenu }: {
-  branch: BranchInfo;
-  onClick: () => void;
-  onContextMenu: (e: React.MouseEvent) => void;
-}) {
-  return (
-    <div
-      className={`branch-row${branch.isHead ? ' current' : ''}`}
-      onClick={onClick}
-      onContextMenu={onContextMenu}
-      title="单击查看提交历史，右键更多操作"
-    >
-      <span className="branch-icon">{branch.isHead ? '★' : '⎇'}</span>
-      <span className="branch-name">{branch.name}</span>
-      {branch.ahead > 0 && <span className="ahead">↑{branch.ahead}</span>}
-      {branch.behind > 0 && <span className="behind">↓{branch.behind}</span>}
-      <span className="branch-date">{branch.lastCommitDate}</span>
-    </div>
-  );
-}
-
-function ContextMenu({ branch, currentBranch, x, y, onAction }: {
-  branch: BranchInfo; currentBranch: string; x: number; y: number;
-  onAction: (a: string, b: BranchInfo) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.bottom > window.innerHeight) el.style.top = `${y - rect.height}px`;
-    if (rect.right > window.innerWidth)   el.style.left = `${x - rect.width}px`;
-  }, [x, y]);
-
-  type MenuItem = { key: string; label: string; danger?: boolean } | '---';
-  // 推送、拉取、强制删除只对本地分支有意义
-  const localOnly: MenuItem[] = branch.isRemote ? [] : [
-    { key: 'push',        label: `Push "${branch.name}"` },
-    { key: 'pull',        label: `Pull "${branch.name}"` },
-    '---',
-  ];
-  const items: MenuItem[] = [
-    { key: 'checkout',    label: `Checkout "${branch.name}"` },
-    { key: 'new-branch',  label: `New Branch from "${branch.name}"` },
-    '---',
-    { key: 'log',         label: `Show Log for "${branch.name}"` },
-    '---',
-    { key: 'merge',       label: `Merge "${branch.name}" into "${currentBranch}"` },
-    { key: 'rebase',      label: `Rebase "${currentBranch}" onto "${branch.name}"` },
-    '---',
-    ...localOnly,
-    { key: 'delete',       label: `Delete "${branch.name}"` },
-    ...(branch.isRemote ? [] : [{ key: 'delete-force', label: `Force Delete "${branch.name}"` }]),
-  ];
-
-  return (
-    <div
-      ref={ref}
-      className="ctx-menu"
-      style={{ top: y, left: x }}
-      onClick={e => e.stopPropagation()}
-    >
-      <div className="ctx-menu-title">⎇ {branch.name}</div>
-      {items.map((item, i) =>
-        item === '---'
-          ? <div key={i} className="ctx-sep" />
-          : <CtxItem key={item.key} label={item.label} danger={item.danger}
-              onClick={() => onAction(item.key, branch)} />
-      )}
-    </div>
-  );
-}
-
-function CtxItem({ label, danger, onClick }: { label: string; danger?: boolean; onClick: () => void }) {
-  const [hov, setHov] = useState(false);
-  return (
-    <div
-      className={`ctx-item${danger ? ' danger' : ''}${hov ? ' hov' : ''}`}
-      onMouseEnter={() => setHov(true)}
-      onMouseLeave={() => setHov(false)}
-      onClick={onClick}
-    >
-      {label}
+      <div className="branch-list">
+        {local.length > 0 && <div className="kg-row kg-group-row is-static"><span className="kg-label">{t('Local')}</span></div>}
+        {local.map(renderBranch)}
+        {remote.length > 0 && <div className="kg-row kg-group-row is-static"><span className="kg-label">{t('Remote')}</span></div>}
+        {remote.map(renderBranch)}
+      </div>
+      {menu.element}
     </div>
   );
 }

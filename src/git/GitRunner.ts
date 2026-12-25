@@ -56,7 +56,7 @@ export class GitRunner {
           return;
         }
         const errorText = Buffer.concat(stderr).toString('utf8').trim();
-        reject(new GitError(errorText || `git ${args[0]} 失败，退出码 ${code}`, args, code, errorText));
+        reject(new GitError(errorText || `git ${args[0]} exited with code ${code}`, args, code, errorText));
       });
       child.stdin.end(options.input);
     });

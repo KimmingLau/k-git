@@ -1,51 +1,90 @@
 import * as fs from 'fs/promises';
+import * as os from 'os';
 import * as path from 'path';
 import { GitRunner } from './GitRunner';
-
-export function stageFile(git: GitRunner, filePath: string): Promise<string> {
-  return git.write(() => git.run(['add', '--', filePath]));
-}
-
-/** 把未跟踪的新文件登记进 git，但先不暂存它的内容 */
-export function intentToAdd(git: GitRunner, filePath: string): Promise<string> {
-  return git.write(() => git.run(['add', '-N', '--', filePath]));
-}
-
-/** 取消暂存。isNew 表示这是新文件：取消后仍保留"已登记"状态，让它留在 Changes 列表里 */
-export function unstageFile(git: GitRunner, filePath: string, isNew = false): Promise<string> {
-  return git.write(async () => {
-    if (isNew) {
-      await git.run(['rm', '--cached', '-f', '--', filePath]);
-      return git.run(['add', '-N', '--', filePath]);
-    }
-    return git.run(['reset', '-q', 'HEAD', '--', filePath]);
-  });
-}
-
-export function stageAll(git: GitRunner): Promise<string> {
-  return git.write(() => git.run(['add', '-A']));
-}
-
-export function unstageAll(git: GitRunner): Promise<string> {
-  return git.write(() => git.run(['reset', '-q', 'HEAD']));
-}
 
 export interface CommitOptions {
   amend?: boolean;
   signoff?: boolean;
 }
 
-/** 提交已暂存的内容。提交说明从标准输入传给 git，多行和特殊字符都不会出问题 */
-export function commit(git: GitRunner, message: string, options: CommitOptions = {}): Promise<string> {
+/** 要提交的一个文件；重命名的文件要带上原路径，这样旧文件的删除也会被提交 */
+export interface CommitPath {
+  path: string;
+  oldPath?: string;
+}
+
+/** 让 git 从标准输入读路径列表：路径之间用 NUL 分隔，并且按字面匹配（文件名里的 * ? [ 不当通配符） */
+const PATHS_FROM_STDIN = ['--pathspec-from-file=-', '--pathspec-file-nul'];
+
+function toPathInput(paths: string[]): string {
+  return paths.join('\0');
+}
+
+/**
+ * 只提交勾选的文件，不管暂存区里原来有什么。
+ * 做法：另建一个临时暂存区，内容先等于最近一次提交，再把勾选的文件加进去，用它来提交。
+ * 用户在命令行里暂存的其他文件不受影响；提交钩子照常执行。
+ */
+export function commitChanges(
+  git: GitRunner,
+  message: string,
+  changes: CommitPath[],
+  options: CommitOptions = {},
+): Promise<void> {
+  return git.write(async () => {
+    const indexFile = path.join(os.tmpdir(), `kgit-index-${process.pid}-${Date.now()}`);
+    const env = { GIT_INDEX_FILE: indexFile };
+    const paths = changes.flatMap(change => change.oldPath ? [change.oldPath, change.path] : [change.path]);
+    try {
+      const hasCommits = await git.tryRun(['rev-parse', '--verify', '-q', 'HEAD']) !== undefined;
+      await git.run(hasCommits ? ['read-tree', 'HEAD'] : ['read-tree', '--empty'], { env });
+      if (paths.length > 0) {
+        // add -A 同时处理新增、修改和删除
+        await git.run(['--literal-pathspecs', 'add', '-A', ...PATHS_FROM_STDIN], { env, input: toPathInput(paths) });
+      }
+      await git.run(buildCommitArgs(options), { env, input: message });
+      if (paths.length > 0) {
+        // 真正的暂存区还是提交前的样子，把已提交的文件同步成新提交里的内容
+        await git.run(['--literal-pathspecs', 'reset', '-q', ...PATHS_FROM_STDIN], { input: toPathInput(paths) });
+      }
+    } finally {
+      await fs.rm(indexFile, { force: true });
+      await fs.rm(`${indexFile}.lock`, { force: true });
+    }
+  });
+}
+
+/**
+ * 提交所有已跟踪文件的改动。
+ * 合并进行中时用它：合并提交必须包含全部结果，不能只提交一部分文件。
+ */
+export function commitAll(git: GitRunner, message: string, options: CommitOptions = {}): Promise<string> {
+  return git.write(() => git.run([...buildCommitArgs(options), '-a'], { input: message }));
+}
+
+/** 提交说明从标准输入传给 git，多行和特殊字符都不会出问题 */
+function buildCommitArgs(options: CommitOptions): string[] {
   const args = ['commit', '-F', '-'];
   if (options.amend) args.push('--amend');
   if (options.signoff) args.push('--signoff');
-  return git.write(() => git.run(args, { input: message }));
+  return args;
 }
 
 /** 最近一次提交的完整说明；仓库还没有提交时返回空字符串 */
 export async function getLastCommitMessage(git: GitRunner): Promise<string> {
   return (await git.tryRun(['log', '-1', '--format=%B']))?.trim() ?? '';
+}
+
+/** 当前用户最近写过的提交说明（去重，新的在前），用来快速重填 */
+export async function getMessageHistory(git: GitRunner, limit = 20): Promise<string[]> {
+  const email = (await git.tryRun(['config', 'user.email']))?.trim();
+  const args = ['log', '--max-count=100', '--format=%B%x1e'];
+  if (email) args.push(`--author=${email}`, '--fixed-strings');
+  const output = await git.tryRun(args);
+  if (!output) return [];
+  const messages = output.split('\x1e').map(message => message.trim()).filter(Boolean);
+  return [...new Set(messages)].slice(0, limit);
 }
 
 export function cherryPick(git: GitRunner, hash: string): Promise<string> {
@@ -63,19 +102,7 @@ export function resetToCommit(git: GitRunner, hash: string, mode: ResetMode): Pr
   return git.write(() => git.run(['reset', `--${mode}`, hash]));
 }
 
-/** 从磁盘删除一个文件（用于未跟踪文件） */
-export function deleteFile(git: GitRunner, filePath: string): Promise<void> {
-  return fs.unlink(path.join(git.cwd, filePath));
-}
-
-/** 丢弃一个文件的改动，恢复成最近一次提交的内容 */
-export function rollbackFile(git: GitRunner, filePath: string): Promise<string> {
-  return git.write(() => git.run(['checkout', 'HEAD', '--', filePath]));
-}
-
-/** 撤销 diff 里的一块改动。staged 为 true 时只从暂存区撤销，否则从工作区文件撤销 */
-export function revertHunk(git: GitRunner, hunkPatch: string, staged: boolean): Promise<string> {
-  const args = ['apply', '-R', '--whitespace=nowarn'];
-  if (staged) args.push('--cached');
-  return git.write(() => git.run([...args, '-'], { input: hunkPatch }));
+/** 撤销 diff 里的一块改动：把这块改动从工作区文件里反向打回去 */
+export function revertHunk(git: GitRunner, hunkPatch: string): Promise<string> {
+  return git.write(() => git.run(['apply', '-R', '--whitespace=nowarn', '-'], { input: hunkPatch }));
 }

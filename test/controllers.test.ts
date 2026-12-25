@@ -80,11 +80,73 @@ describe('RepositoryManager', () => {
 });
 
 describe('SidebarController', () => {
-  it('界面就绪后发送文件状态和分支列表', async () => {
+  it('界面就绪后发送改动列表和分支列表，默认都不勾选', async () => {
     const { app, last } = await setup('dirty');
     await app.sidebar.receive({ type: 'ready' });
-    expect(last('sidebar', 'loadStatus')?.files).toHaveLength(6);
+    const loaded = last('sidebar', 'loadChanges')!;
+    expect(loaded.changes).toHaveLength(6);
+    expect(loaded.changes.every(change => !change.included)).toBe(true);
+    expect(loaded.branch).toBe('main');
+    expect(loaded.operation).toBeUndefined();
+    // 未跟踪的文件排在最后
+    expect(loaded.changes[loaded.changes.length - 1].kind).toBe('untracked');
     expect(last('sidebar', 'loadBranches')?.branches.map(branch => branch.name)).toEqual(['main']);
+  });
+
+  it('只提交勾选的文件；提交后勾选清空', async () => {
+    const { app, last, repo } = await setup('dirty');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive({ type: 'setIncluded', paths: ['src/main.ts', 'will-delete.txt'], included: true });
+    await app.sidebar.receive({ type: 'setIncluded', paths: ['will-delete.txt'], included: false });
+    expect(last('sidebar', 'loadChanges')!.changes.filter(change => change.included).map(change => change.path)).toEqual(['src/main.ts']);
+
+    await app.sidebar.receive({ type: 'commitChanges', message: 'feat: main only', requestId: 7 });
+    expect(last('sidebar', 'requestDone')).toEqual({ type: 'requestDone', requestId: 7, success: true, message: undefined });
+    expect(repo.git('show', '--name-only', '--format=', 'HEAD').trim()).toBe('src/main.ts');
+    const after = last('sidebar', 'loadChanges')!.changes;
+    expect(after.map(change => change.path)).not.toContain('src/main.ts');
+    expect(after.some(change => change.included)).toBe(false);
+  });
+
+  it('什么都没勾选就提交：提示错误并回报失败', async () => {
+    const { app, host, last, repo } = await setup('dirty');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive({ type: 'commitChanges', message: 'nothing', requestId: 8 });
+    expect(last('sidebar', 'requestDone')).toMatchObject({ requestId: 8, success: false });
+    expect(host.errors).toEqual(['Select the files to commit first']);
+    expect(repo.git('rev-list', '--count', 'HEAD').trim()).toBe('1');
+  });
+
+  it('回滚前先确认：取消则不动，确认才回滚', async () => {
+    const { app, host, repo } = await setup('dirty');
+    await app.sidebar.receive({ type: 'ready' });
+    host.confirmAnswer = false;
+    await app.sidebar.receive({ type: 'rollbackChanges', paths: ['src/main.ts'] });
+    expect(repo.read('src/main.ts')).toContain('const b = 20;');
+    host.confirmAnswer = true;
+    await app.sidebar.receive({ type: 'rollbackChanges', paths: ['src/main.ts'] });
+    expect(repo.read('src/main.ts')).toContain('const b = 2;');
+  });
+
+  it('合并进行中：报告操作状态，提交时包含全部结果', async () => {
+    const { app, last, repo } = await setup('conflict');
+    await app.sidebar.receive({ type: 'ready' });
+    expect(last('sidebar', 'loadChanges')).toMatchObject({ operation: 'merge' });
+    repo.write('a.txt', 'merged a\n');
+    repo.write('b.txt', 'merged b\r\n');
+    repo.git('add', 'a.txt', 'b.txt');
+    await app.sidebar.receive({ type: 'commitChanges', message: 'Merge theirs' });
+    expect(repo.git('log', '-1', '--format=%P').trim().split(' ')).toHaveLength(2);
+    expect(last('sidebar', 'loadChanges')?.operation).toBeUndefined();
+  });
+
+  it('放弃进行中的变基', async () => {
+    const { app, last, repo } = await setup('rebaseInProgress');
+    await app.sidebar.receive({ type: 'ready' });
+    expect(last('sidebar', 'loadChanges')?.operation).toBe('rebase');
+    await app.sidebar.receive({ type: 'operationAction', action: 'abort' });
+    expect(last('sidebar', 'loadChanges')?.operation).toBeUndefined();
+    expect(repo.read('a.txt')).toBe('topic\n');
   });
 
   it('合并前先确认：取消则不合并，确认才合并', async () => {
@@ -97,19 +159,7 @@ describe('SidebarController', () => {
     host.confirmAnswer = true;
     await app.sidebar.receive({ type: 'merge', branch: 'develop' });
     expect(repo.git('log', '-1', '--format=%s').trim()).toBe("Merge branch 'develop'");
-    expect(host.infos).toContain('已合并 develop');
-  });
-
-  it('提交成功回报成功；失败时提示错误并回报失败', async () => {
-    const { app, host, last, repo } = await setup('dirty');
-    await app.sidebar.receive({ type: 'commit', message: 'feat: staged files', requestId: 7 });
-    expect(last('sidebar', 'requestDone')).toEqual({ type: 'requestDone', requestId: 7, success: true, message: undefined });
-    expect(repo.git('log', '-1', '--format=%s').trim()).toBe('feat: staged files');
-
-    // 暂存区已经空了，再提交会失败
-    await app.sidebar.receive({ type: 'commit', message: 'nothing', requestId: 8 });
-    expect(last('sidebar', 'requestDone')).toMatchObject({ requestId: 8, success: false });
-    expect(host.errors).toHaveLength(1);
+    expect(host.infos).toContain('Merged develop');
   });
 
   it('从某个分支新建分支，名字来自输入框', async () => {
@@ -122,12 +172,12 @@ describe('SidebarController', () => {
   it('点文件打开 diff，并能切到下一个文件', async () => {
     const { app, host, last } = await setup('dirty');
     await app.sidebar.receive({ type: 'ready' });
-    await app.sidebar.receive({ type: 'getFileDiff', hash: 'STAGED', path: 'staged-new.txt' });
-    expect(host.revealed.pop()).toEqual({ view: 'diff', title: 'staged-new.txt (Staged)' });
-    expect(last('diff', 'loadDiff')).toMatchObject({ path: 'staged-new.txt', isStaged: true });
+    await app.sidebar.receive({ type: 'showChangeDiff', path: 'src/main.ts' });
+    expect(host.revealed.pop()).toEqual({ view: 'diff', title: 'main.ts (Local changes)' });
+    expect(last('diff', 'loadDiff')).toMatchObject({ path: 'src/main.ts', hash: 'LOCAL' });
 
     await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'next' });
-    expect(last('diff', 'loadDiff')?.path).toBe('was renamed.txt');
+    expect(last('diff', 'loadDiff')?.path).not.toBe('src/main.ts');
   });
 });
 
@@ -155,7 +205,7 @@ describe('LogController', () => {
     host.pickAnswer = 'hard';
     await app.log.receive({ type: 'showResetPicker', hash: target });
     expect(repo.git('rev-parse', 'HEAD').trim()).toBe(target);
-    expect(host.infos.pop()).toBe(`已重置（hard）到 ${target.slice(0, 7)}`);
+    expect(host.infos.pop()).toBe(`Reset (hard) to ${target.slice(0, 7)}`);
   });
 
   it('点提交里的文件打开只读 diff，并能在该提交的文件间切换', async () => {
@@ -164,7 +214,7 @@ describe('LogController', () => {
     await app.log.receive({ type: 'getCommitDetail', hash: head });
     const files = last('log', 'loadCommitDetail')!.detail.files.map(file => file.path);
     await app.log.receive({ type: 'getFileDiff', hash: head, path: files[0] });
-    expect(last('diff', 'loadDiff')).toMatchObject({ path: files[0], hash: head, isStaged: false });
+    expect(last('diff', 'loadDiff')).toMatchObject({ path: files[0], hash: head });
     await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'next' });
     expect(last('diff', 'loadDiff')?.path).toBe(files[1]);
   });
@@ -173,7 +223,8 @@ describe('LogController', () => {
 describe('DiffController', () => {
   it('保存了正在显示的文件后重新读取 diff', async () => {
     const { app, received, repo } = await setup('dirty');
-    await app.sidebar.receive({ type: 'getFileDiff', hash: 'UNSTAGED', path: 'src/main.ts' });
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive({ type: 'showChangeDiff', path: 'src/main.ts' });
     const countBefore = received.diff.length;
     await app.diff.onFileSaved(path.join(repo.root, 'src', 'main.ts'));
     expect(received.diff.length).toBe(countBefore + 1);

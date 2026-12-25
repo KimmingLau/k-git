@@ -145,8 +145,10 @@ describe('log', () => {
 
   it('能取到各种来源的文件 diff', async () => {
     const { git, repo } = useScenario('dirty');
-    expect(await log.getFileDiff(git, 'UNSTAGED', 'src/main.ts')).toContain('+const b = 20;');
-    expect(await log.getFileDiff(git, 'STAGED', 'staged-new.txt')).toContain('+staged');
+    expect(await log.getFileDiff(git, 'LOCAL', 'src/main.ts')).toContain('+const b = 20;');
+    expect(await log.getFileDiff(git, 'LOCAL', 'staged-new.txt')).toContain('+staged');
+    // 重命名的文件带上原路径，diff 里显示的是改名而不是整个文件新增
+    expect(await log.getFileDiff(git, 'LOCAL', 'was renamed.txt', 'will rename.txt')).toContain('rename from will rename.txt');
     const untracked = await log.getFileDiff(git, 'UNTRACKED', 'new dir/新文件.txt');
     expect(untracked).toContain('@@ -0,0 +1 @@');
     expect(untracked).toContain('+untracked');
@@ -211,29 +213,14 @@ describe('branches', () => {
   });
 });
 
-describe('commit', () => {
-  it('提交说明支持多行和特殊字符，可以 amend', async () => {
+describe('revertHunk', () => {
+  it('撤销工作区里的一块改动', async () => {
     const { git, repo } = useScenario('dirty');
-    await commit.stageFile(git, 'docs/说明 文档.md');
-    await commit.commit(git, 'docs: 更新 "说明"\n\n$HOME `x` 第二段');
-    expect(await commit.getLastCommitMessage(git)).toBe('docs: 更新 "说明"\n\n$HOME `x` 第二段');
-    expect(repo.git('-c', 'core.quotepath=false', 'show', '--name-only', '--format=', 'HEAD')).toContain('docs/说明 文档.md');
-
-    await commit.commit(git, 'docs: amended', { amend: true, signoff: true });
-    expect(await commit.getLastCommitMessage(git)).toBe('docs: amended\n\nSigned-off-by: Test User <test@example.com>');
-    expect(repo.git('rev-list', '--count', 'HEAD').trim()).toBe('2');
-  });
-
-  it('回滚文件、撤销一块改动', async () => {
-    const { git, repo } = useScenario('dirty');
-    await commit.rollbackFile(git, 'docs/说明 文档.md');
-    expect(repo.read('docs/说明 文档.md')).toBe('第一行\n');
-
     const patch = [
       '--- a/src/main.ts', '+++ b/src/main.ts', '@@ -1,3 +1,3 @@',
       ' const a = 1;', '-const b = 2;', '+const b = 20;', ' const c = 3;', '',
     ].join('\n');
-    await commit.revertHunk(git, patch, false);
+    await commit.revertHunk(git, patch);
     expect(repo.read('src/main.ts')).toBe('const a = 1;\nconst b = 2;\nconst c = 3;\nconst d = 4;\n');
   });
 });
@@ -254,7 +241,7 @@ describe('remote', () => {
 
   it('没有远程仓库时给出明确报错', async () => {
     const { git } = sharedScenario('linear');
-    await expect(remote.push(git)).rejects.toThrow('没有配置远程仓库');
+    await expect(remote.push(git)).rejects.toThrow('no remote configured');
   });
 });
 

@@ -4,22 +4,16 @@ import './styles.css';
 
 interface DiffViewerProps {
   hunks: SideBySideHunk[];
-  selectedChunks: Set<string>;
-  onChunkToggle: (key: string) => void;
-  onRevert: (hunkId: number, hunkPatch: string, filePath: string, hash: string, isStaged: boolean) => void;
+  onRevert: (hunkPatch: string) => void;
   filePath: string;
   hash: string;
-  isStaged: boolean;
 }
 
 export default function DiffViewer({
   hunks,
-  selectedChunks,
-  onChunkToggle,
   onRevert,
   filePath,
   hash,
-  isStaged,
 }: DiffViewerProps) {
   /** Find change chunk boundaries within a hunk's rawLines */
   function findChunkBoundaries(rawLines: string[]): { start: number; end: number }[] {
@@ -92,8 +86,8 @@ export default function DiffViewer({
     return <div className="diff-empty">No changes</div>;
   }
 
-  // 只有本地改动才能撤销和勾选；历史提交的 diff 是只读的
-  const isLocalChange = hash === 'STAGED' || hash === 'UNSTAGED';
+  // 只有本地改动才能撤销；历史提交的 diff 是只读的
+  const isLocalChange = hash === 'LOCAL';
 
   // Single-panel view for untracked (new) files — all lines are additions, no "before"
   if (hash === 'UNTRACKED') {
@@ -155,26 +149,14 @@ export default function DiffViewer({
                   {/* Center gutter: both line numbers + action buttons on first-of-chunk */}
                   <div className="col-gutter">
                     <span className="gutter-ln gutter-ln-old">{row.leftLineNum ?? ''}</span>
-                    {isLocalChange && row.isFirstOfChunk && row.chunkIndex != null && (() => {
-                      const chunkKey = `${hunk.id}:${row.chunkIndex}`;
-                      return (
-                        <>
-                          <span
-                            className="revert-icon"
-                            title="Revert this change"
-                            role="button"
-                            onClick={() => onRevert(hunk.id, buildChunkPatch(hunk, row.chunkIndex!), filePath, hash, isStaged)}
-                          >✕</span>
-                          <input
-                            type="checkbox"
-                            checked={selectedChunks.has(chunkKey)}
-                            onChange={() => onChunkToggle(chunkKey)}
-                            title="Select this change"
-                            className="chunk-checkbox"
-                          />
-                        </>
-                      );
-                    })()}
+                    {isLocalChange && row.isFirstOfChunk && row.chunkIndex != null && (
+                      <span
+                        className="revert-icon"
+                        title="Revert this change"
+                        role="button"
+                        onClick={() => onRevert(buildChunkPatch(hunk, row.chunkIndex!))}
+                      >✕</span>
+                    )}
                     <span className="gutter-sep">│</span>
                     <span className="gutter-ln gutter-ln-new">{row.rightLineNum ?? ''}</span>
                   </div>

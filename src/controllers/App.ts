@@ -14,8 +14,8 @@ export class App {
 
   constructor(readonly repos: RepositoryManager, readonly host: Host) {}
 
-  /** 仓库内容变了（提交、切分支等）之后，刷新提交面板和日志 */
+  /** 仓库内容变了（提交、切分支等）之后，刷新提交面板、日志和正在显示的 diff */
   async refreshAll(): Promise<void> {
-    await Promise.all([this.sidebar.refresh(), this.log.refresh()]);
+    await Promise.all([this.sidebar.refresh(), this.log.refresh(), this.diff.refresh()]);
   }
 }

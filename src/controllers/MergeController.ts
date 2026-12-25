@@ -5,6 +5,7 @@ import { getConflictedFiles } from '../git/status';
 import { WebviewMessage } from '../git/types';
 import { Controller } from './Controller';
 import { FileNavigator } from './DiffController';
+import { t } from '../i18n';
 
 /** 合并编辑器的控制器 */
 export class MergeController extends Controller {
@@ -14,11 +15,11 @@ export class MergeController extends Controller {
   async show(repository: Repository, filePath?: string, navigate?: FileNavigator): Promise<void> {
     const target = filePath ?? (await getConflictedFiles(repository.git))[0];
     if (!target) {
-      this.app.host.info('没有需要解决的冲突');
+      this.app.host.info(t('No conflicts to resolve'));
       return;
     }
     this.current = { repository, path: target, navigate };
-    await this.app.host.revealView('merge', `Merge: ${path.basename(target)}`);
+    await this.app.host.revealView('merge', t('Merge: {0}', path.basename(target)));
     await this.refresh();
   }
 
@@ -33,7 +34,7 @@ export class MergeController extends Controller {
     switch (message.type) {
       case 'saveMergeResult':
         await saveMergeResult(git, message.path, message.content);
-        this.send({ type: 'operationResult', success: true, message: 'Saved' });
+        this.send({ type: 'operationResult', success: true, message: t('Saved') });
         return;
       case 'markResolved':
         await markResolved(git, message.path);
@@ -60,7 +61,7 @@ export class MergeController extends Controller {
     const remaining = await getConflictedFiles(repository.git);
     if (remaining.length === 0) {
       this.app.host.closeView('merge');
-      this.app.host.info('所有冲突都已解决');
+      this.app.host.info(t('All conflicts resolved'));
       return;
     }
     await this.show(repository, remaining[0], this.current?.navigate);

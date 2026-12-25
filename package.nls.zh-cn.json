@@ -1,0 +1,10 @@
+{
+  "command.showLog": "K-Git: 显示 Git Log",
+  "command.openCommit": "K-Git: 打开提交面板",
+  "command.openMerge": "K-Git: 打开合并编辑器",
+  "command.refresh": "K-Git: 刷新",
+  "command.fetchAll": "K-Git: 获取所有远程的更新",
+  "config.maxLogEntries": "Git Log 最多显示多少个提交",
+  "config.showAllBranches": "Git Log 是否显示所有分支",
+  "config.graphColors": "Git Log 图里各条线的颜色"
+}

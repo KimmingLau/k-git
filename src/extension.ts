@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { App } from './controllers/App';
 import { Repository, RepositoryManager, toRepoPath } from './git/RepositoryManager';
 import { getConflictedFiles } from './git/status';
+import { setLocale, t } from './i18n';
 import { LOG_VIEW_ID, SIDEBAR_VIEW_ID, VscodeHost } from './vscode/VscodeHost';
 import { ControllerViewProvider } from './vscode/webviews';
 
@@ -10,11 +11,12 @@ const GIT_STATE_FILE = /[\\/](HEAD|index|ORIG_HEAD|MERGE_HEAD|CHERRY_PICK_HEAD|R
 
 export async function activate(context: vscode.ExtensionContext) {
   console.log('K-Git: activating...');
+  setLocale(vscode.env.language);
 
   const repos = new RepositoryManager();
   await repos.discover((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
   if (!repos.active) {
-    vscode.window.showWarningMessage('K-Git: No git repository found in workspace.');
+    vscode.window.showWarningMessage(`K-Git: ${t('No git repository found in the workspace')}`);
     return;
   }
 
@@ -41,7 +43,7 @@ export async function activate(context: vscode.ExtensionContext) {
       if (repos.active) return app.merge.show(repos.active, filePath);
     }),
     vscode.commands.registerCommand('git-plus.refreshBranches', () => app.refreshAll()),
-    vscode.commands.registerCommand('git-plus.fetchAll', () => app.sidebar.receive({ type: 'fetch', all: true })),
+    vscode.commands.registerCommand('git-plus.fetchAll', () => app.sidebar.receive({ type: 'fetch' })),
     vscode.workspace.onDidSaveTextDocument(document => app.diff.onFileSaved(document.uri.fsPath)),
     vscode.workspace.onDidOpenTextDocument(document => offerMergeEditor(document, repos)),
   );
@@ -92,8 +94,8 @@ async function offerMergeEditor(document: vscode.TextDocument, repos: Repository
   const relativePath = toRepoPath(repository, document.uri.fsPath);
   if (!(await getConflictedFiles(repository.git)).includes(relativePath)) return;
 
-  const openLabel = 'Open Merge Editor';
-  const action = await vscode.window.showInformationMessage(`K-Git: 检测到冲突 ${relativePath}`, openLabel);
+  const openLabel = t('Open Merge Editor');
+  const action = await vscode.window.showInformationMessage(`K-Git: ${t('{0} has unresolved conflicts', relativePath)}`, openLabel);
   if (action === openLabel) {
     await vscode.commands.executeCommand('git-plus.openMerge', relativePath);
   }

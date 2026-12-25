@@ -5,6 +5,7 @@ import { getCommitDetail, getLog } from '../git/log';
 import { Repository } from '../git/RepositoryManager';
 import { ChangedFile, WebviewMessage } from '../git/types';
 import { Controller } from './Controller';
+import { t } from '../i18n';
 
 const DEFAULT_GRAPH_COLORS = ['#6f9de8', '#e8a36f', '#6fe8a3', '#e86f9d', '#a36fe8', '#e8e86f'];
 
@@ -69,48 +70,48 @@ export class LogController extends Controller {
 
       case 'checkout':
         await branches.checkout(git, message.ref);
-        host.info(`已切换到 ${shortRef(message.ref)}`);
+        host.info(t('Checked out {0}', shortRef(message.ref)));
         break;
       case 'cherryPick':
         await commit.cherryPick(git, message.hash);
-        host.info(`已 Cherry-pick ${shortRef(message.hash)}`);
+        host.info(t('Cherry-picked {0}', shortRef(message.hash)));
         break;
       case 'revert':
         await commit.revert(git, message.hash);
-        host.info(`已撤销 ${shortRef(message.hash)} 的改动，结果在暂存区`);
+        host.info(t('Reverted {0}; the result is staged, not committed', shortRef(message.hash)));
         break;
       case 'showResetPicker': {
-        const mode = await host.pick<commit.ResetMode>(`把当前分支重置到 ${shortRef(message.hash)}`, [
-          { id: 'mixed', label: 'mixed', description: '（默认）保留工作区的修改，清空暂存区' },
-          { id: 'soft', label: 'soft', description: '保留工作区和暂存区的修改' },
-          { id: 'hard', label: 'hard', description: '丢弃所有修改，不可恢复' },
-          { id: 'keep', label: 'keep', description: '保留工作区的修改，有冲突就中止' },
+        const mode = await host.pick<commit.ResetMode>(t('Reset current branch to {0}', shortRef(message.hash)), [
+          { id: 'mixed', label: 'mixed', description: t('Keep working tree changes, clear the index (default)') },
+          { id: 'soft', label: 'soft', description: t('Keep working tree and index changes') },
+          { id: 'hard', label: 'hard', description: t('Discard all changes. This cannot be undone') },
+          { id: 'keep', label: 'keep', description: t('Keep working tree changes, abort if they conflict') },
         ]);
         if (!mode) return;
         await commit.resetToCommit(git, message.hash, mode);
-        host.info(`已重置（${mode}）到 ${shortRef(message.hash)}`);
+        host.info(t('Reset ({0}) to {1}', mode, shortRef(message.hash)));
         break;
       }
       case 'showCreateBranchInput': {
         const name = (await host.input({
-          title: `新建分支（基于 ${shortRef(message.hash)}）`,
-          prompt: '输入新分支名称',
+          title: t('New branch from {0}', shortRef(message.hash)),
+          prompt: t('Branch name'),
           placeholder: 'branch-name',
         }))?.trim();
         if (!name) return;
         await branches.createBranch(git, name, message.hash);
-        host.info(`已创建并切换到分支 ${name}`);
+        host.info(t('Created and checked out branch {0}', name));
         break;
       }
       case 'showCreateTagInput': {
         const name = (await host.input({
-          title: `新建 Tag（基于 ${shortRef(message.hash)}）`,
-          prompt: '输入 Tag 名称',
+          title: t('New tag on {0}', shortRef(message.hash)),
+          prompt: t('Tag name'),
           placeholder: 'v1.0.0',
         }))?.trim();
         if (!name) return;
         await branches.createTag(git, name, message.hash);
-        host.info(`已创建 Tag ${name}`);
+        host.info(t('Created tag {0}', name));
         break;
       }
       default:
@@ -121,7 +122,8 @@ export class LogController extends Controller {
 
   private async openDiff(repository: Repository, hash: string, filePath: string): Promise<void> {
     this.currentFilePath = filePath;
-    await this.app.diff.show(repository, hash, filePath, direction => this.navigate(repository, direction));
+    const oldPath = this.detailFiles.find(file => file.path === filePath)?.oldPath;
+    await this.app.diff.show(repository, hash, filePath, direction => this.navigate(repository, direction), oldPath);
   }
 
   /** 在当前提交的改动文件之间切换上一个或下一个 */

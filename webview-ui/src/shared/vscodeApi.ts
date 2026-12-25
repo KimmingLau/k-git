@@ -44,3 +44,13 @@ export function onMessage(handler: (msg: ExtensionMessage) => void): () => void 
   window.addEventListener('message', listener);
   return () => window.removeEventListener('message', listener);
 }
+
+/** 读取这个页面上次存下的界面状态（面板隐藏再显示后仍然在） */
+export function getState<T>(): T | undefined {
+  return getVsCodeApi()?.getState() as T | undefined;
+}
+
+/** 存下界面状态 */
+export function setState<T>(state: T): void {
+  getVsCodeApi()?.setState(state);
+}

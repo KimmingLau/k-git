@@ -23,55 +23,27 @@
     "commands": [
       {
         "command": "git-plus.showLog",
-        "title": "K-Git: Show Git Log",
+        "title": "%command.showLog%",
         "icon": "$(git-commit)"
       },
       {
         "command": "git-plus.openCommit",
-        "title": "K-Git: Open Commit Panel",
+        "title": "%command.openCommit%",
         "icon": "$(git-pull-request)"
       },
       {
         "command": "git-plus.openMerge",
-        "title": "K-Git: Open Merge Editor",
+        "title": "%command.openMerge%",
         "icon": "$(git-merge)"
       },
       {
         "command": "git-plus.refreshBranches",
-        "title": "K-Git: Refresh Branches",
+        "title": "%command.refresh%",
         "icon": "$(refresh)"
       },
       {
-        "command": "git-plus.checkoutBranch",
-        "title": "Checkout Branch"
-      },
-      {
-        "command": "git-plus.createBranch",
-        "title": "Create Branch from Here"
-      },
-      {
-        "command": "git-plus.deleteBranch",
-        "title": "Delete Branch"
-      },
-      {
-        "command": "git-plus.mergeBranch",
-        "title": "Merge into Current"
-      },
-      {
-        "command": "git-plus.rebaseBranch",
-        "title": "Rebase onto This"
-      },
-      {
-        "command": "git-plus.pushBranch",
-        "title": "Push Branch"
-      },
-      {
-        "command": "git-plus.pullBranch",
-        "title": "Pull Branch"
-      },
-      {
         "command": "git-plus.fetchAll",
-        "title": "Fetch All"
+        "title": "%command.fetchAll%"
       }
     ],
     "viewsContainers": {
@@ -134,12 +106,12 @@
         "git-plus.maxLogEntries": {
           "type": "number",
           "default": 1000,
-          "description": "Maximum number of commits to show in Git Log"
+          "description": "%config.maxLogEntries%"
         },
         "git-plus.showAllBranches": {
           "type": "boolean",
           "default": true,
-          "description": "Show all branches in Git Log"
+          "description": "%config.showAllBranches%"
         },
         "git-plus.graphColors": {
           "type": "array",
@@ -151,7 +123,7 @@
             "#a36fe8",
             "#e8e86f"
           ],
-          "description": "Colors for branch lanes in Git Log graph"
+          "description": "%config.graphColors%"
         }
       }
     }

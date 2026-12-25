@@ -39,7 +39,7 @@ npm run package            # Generate .vsix with vsce
 ```
 
 ### Debug in a real editor
-`cursor --extensionDevelopmentPath=<repo> <folder>` (or F5 in VSCode). Note: if Cursor is not already running this also restores the previous session's windows as Extension Development Hosts.
+`cursor --extensionDevelopmentPath=<repo> <folder>` (or F5 in VSCode). Note: if Cursor is not already running this also restores the previous session's windows as Extension Development Hosts; add `--user-data-dir <dir>` to run an isolated instance.
 
 ## Architecture
 
@@ -48,7 +48,8 @@ Three layers. Only the outermost one imports `vscode`.
 ### Git layer — `src/git/` (no vscode dependency)
 - **`GitRunner.ts`** — spawns `git` in a repo directory. `run`/`runBuffer`/`tryRun`; `write()` queues mutating commands so they never run concurrently.
 - **`RepositoryManager.ts`** — discovers repositories (workspace folders, their direct subfolders, submodules) and tracks the active one. A `Repository` is `{ id, root, gitDir, name, git }`.
-- **Domain modules** — plain functions taking a `GitRunner`: `status.ts`, `log.ts`, `branches.ts`, `commit.ts`, `remote.ts`, `merge.ts`. Parsers use NUL/control-character separated output (`-z`), never line-based porcelain.
+- **Domain modules** — plain functions taking a `GitRunner`: `status.ts`, `changes.ts` (local changes vs HEAD, rollback, ignore), `commit.ts`, `operation.ts` (merge/rebase/cherry-pick/revert in progress), `log.ts`, `branches.ts`, `remote.ts`, `merge.ts`.
+- **Commit model (IDEA style)** — checkboxes only mark files; the index is ignored. `commit.commitChanges` builds a temporary index (`GIT_INDEX_FILE`) from HEAD plus the checked files, commits with it (hooks run), then syncs the real index for the committed paths. While a merge is in progress `commitAll` is used instead. Parsers use NUL/control-character separated output (`-z`), never line-based porcelain.
 - **`GraphLayout.ts`** — lane assignment for the commit graph.
 - **`types.ts`** — the single source of types and IPC messages. `webview-ui/src/shared/types.ts` only re-exports it.
 
@@ -73,9 +74,20 @@ Four React apps, each with its own `index.html`, built into `dist/webview/src/<n
 | `log/` | Commit graph and history (bottom panel) |
 | `diff/` | Diff viewer with hunk-level actions |
 | `merge/` | 3-pane merge conflict resolution |
-| `shared/` | `types.ts` re-export and VSCode API bridge (`vscodeApi.ts`: `postMessage`, `request`, `onMessage`) |
+| `shared/` | `types.ts` re-export, VSCode API bridge (`vscodeApi.ts`: `postMessage`, `request`, `onMessage`, `getState`/`setState`), `i18n.ts`, and the design system in `ui/` |
 
 State is managed with **Zustand**. Large commit lists use **@tanstack/react-virtual**.
+
+### Design system — `webview-ui/src/shared/ui/`
+- `tokens.css` — design variables (`--kg-*`), all colors derived from `--vscode-*` theme variables. Shape language is "capsule": large radii, pill buttons, round checkboxes, inset rounded row selection.
+- `components.css` + `index.tsx` — `Icon` (codicons), `Button`, `IconButton`, `Checkbox` (tri-state), `Chip`, `useContextMenu`, `useDragResize`. New UI must use these and the `kg-*` classes; do not hand-roll menus, buttons or hard-coded colors.
+- `sidebar/` is already on the design system. `log/`, `diff/`, `merge/` still use their old styles until their phase.
+
+### i18n
+- Source strings are English: `t('Merged {0}', name)` from `src/i18n.ts` (webview: `shared/i18n.ts`). Chinese lives in `src/i18n.zh-cn.ts`, keyed by the English text.
+- `npm test` fails if a `t('...')` string has no Chinese entry or the table has unused entries.
+- `package.json` contributions use `package.nls.json` / `package.nls.zh-cn.json`.
+- The webview language comes from `<html lang>`, set by `webviewHelper` from `vscode.env.language`.
 
 ### Extension ↔ Webview communication
 - `WebviewMessage` — webview → extension. `ExtensionMessage` — extension → webview. Both in `src/git/types.ts`.
@@ -84,8 +96,8 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 
 ### Tests
 - `scripts/fixtures/build.ts` — builds fixture repos per scenario (linear, branchy, dirty, conflict, crlf, renames, stash, detached, rebaseInProgress, submodule, playground…).
-- `test/git.test.ts` — git layer against real fixture repos. `test/controllers.test.ts` — controllers with a fake `Host`.
+- `test/git.test.ts`, `test/changes.test.ts` — git layer against real fixture repos. `test/controllers.test.ts` — controllers with a fake `Host`.
 - Fix a defect by first adding a failing test.
 
 ### Roadmap
-The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Phase 0 (foundation) is done; the webview UIs are still the pre-redesign ones.
+The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel). Next: phase 3 (diff viewer on CodeMirror 6 with per-chunk commit), then log, branches/remotes, merge editor, interactive rebase, annotate, multi-repo UI.

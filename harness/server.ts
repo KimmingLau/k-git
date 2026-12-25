@@ -12,12 +12,16 @@ import { App } from '../src/controllers/App';
 import { Controller } from '../src/controllers/Controller';
 import { Host, InputOptions, PickItem, ViewName } from '../src/controllers/host';
 import { RepositoryManager } from '../src/git/RepositoryManager';
+import { setLocale } from '../src/i18n';
 import { themeCss } from './themes';
 
 const projectRoot = process.cwd();
 const webviewDist = path.join(projectRoot, 'dist', 'webview');
 const fixturesRoot = path.join(projectRoot, '.fixtures');
 const port = Number(process.argv[3] ?? 5199);
+/** 界面语言，可在页面上切换 */
+let locale = 'zh-cn';
+setLocale(locale);
 
 type Channel = ViewName | 'shell';
 
@@ -159,23 +163,13 @@ const server = http.createServer(async (request, response) => {
   try {
     if (url.pathname === '/') {
       send(200, fs.readFileSync(path.join(projectRoot, 'harness', 'shell.html'), 'utf8'), contentTypes['.html']);
-    } else if (url.pathname === '/styles') {
-      send(200, fs.readFileSync(path.join(projectRoot, 'harness', 'styles.html'), 'utf8'), contentTypes['.html']);
-    } else if (url.pathname.startsWith('/ui/') || url.pathname.startsWith('/codicons/')) {
-      // 样张页面直接用源码里的设计变量、组件样式和图标字体
-      const [, folder, name] = url.pathname.split('/');
-      const baseDir = folder === 'ui'
-        ? path.join(projectRoot, 'webview-ui', 'src', 'shared', 'ui')
-        : path.join(projectRoot, 'webview-ui', 'node_modules', '@vscode', 'codicons', 'dist');
-      const filePath = path.join(baseDir, path.basename(name));
-      response.writeHead(200, { 'Content-Type': contentTypes[path.extname(filePath)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
-      fs.createReadStream(filePath).pipe(response);
     } else if (url.pathname === '/theme.css') {
       send(200, themeCss(url.searchParams.get('theme') === 'light' ? 'light' : 'dark'), contentTypes['.css']);
     } else if (url.pathname.startsWith('/view/')) {
       const view = url.pathname.slice('/view/'.length) as ViewName;
       const theme = url.searchParams.get('theme') ?? 'dark';
       const html = fs.readFileSync(path.join(webviewDist, 'src', view, 'index.html'), 'utf8')
+        .replace(/<html lang="[^"]*">/, `<html lang="${locale}">`)
         .replace('<head>', `<head><link rel="stylesheet" href="/theme.css?theme=${theme}">${bridgeScript(view)}`);
       send(200, html, contentTypes['.html']);
     } else if (url.pathname.startsWith('/assets/')) {
@@ -202,8 +196,12 @@ const server = http.createServer(async (request, response) => {
     } else if (url.pathname === '/scenario' && request.method === 'POST') {
       const name = url.searchParams.get('name') as ScenarioName;
       send(200, await loadScenario(name));
+    } else if (url.pathname === '/locale' && request.method === 'POST') {
+      locale = url.searchParams.get('value') === 'en' ? 'en' : 'zh-cn';
+      setLocale(locale);
+      send(200, locale);
     } else if (url.pathname === '/info') {
-      send(200, JSON.stringify({ scenarios: Object.keys(scenarios), repo: repos.active?.root }), 'application/json');
+      send(200, JSON.stringify({ scenarios: Object.keys(scenarios), repo: repos.active?.root, locale }), 'application/json');
     } else {
       send(404, 'not found');
     }
