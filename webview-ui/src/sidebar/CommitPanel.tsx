@@ -23,7 +23,8 @@ export default function CommitPanel() {
   const menu = useContextMenu();
 
   const rows = useMemo(() => buildRows(changes, asTree, collapsed), [changes, asTree, collapsed]);
-  const includedPaths = useMemo(() => new Set(changes.filter(entry => entry.included).map(entry => entry.path)), [changes]);
+  const inclusionByPath = useMemo(() => new Map(changes.map(entry => [entry.path, entry.included])), [changes]);
+  const includedCount = changes.filter(entry => entry.included !== 'none').length;
   // 合并等操作进行中时不能只提交一部分，勾选框停用
   const checkDisabled = operation !== undefined;
 
@@ -45,9 +46,10 @@ export default function CommitPanel() {
   });
 
   const checkStateOf = (paths: string[]): CheckState => {
-    const count = paths.filter(filePath => includedPaths.has(filePath)).length;
-    if (count === 0) return 'unchecked';
-    return count === paths.length ? 'checked' : 'mixed';
+    // 只提交了文件里一部分代码块的文件，自己就是半选状态
+    const states = paths.map(filePath => inclusionByPath.get(filePath) ?? 'none');
+    if (states.every(state => state === 'all')) return 'checked';
+    return states.every(state => state === 'none') ? 'unchecked' : 'mixed';
   };
   const pathsOf = (row: Row) => (row.type === 'file' ? [row.entry.path] : row.paths);
 
@@ -193,7 +195,7 @@ export default function CommitPanel() {
         </div>
       </div>
 
-      <CommitBox includedCount={includedPaths.size} operation={operation} />
+      <CommitBox includedCount={includedCount} operation={operation} />
       {menu.element}
     </div>
   );

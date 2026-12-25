@@ -83,8 +83,22 @@ export interface ChangeEntry {
   /** 重命名时的原路径 */
   oldPath?: string;
   kind: ChangeKind;
-  /** 是否勾选了要提交 */
-  included: boolean;
+  /** 勾选状态：all 整个文件都提交，partial 只提交其中一部分代码块，none 不提交 */
+  included: 'all' | 'partial' | 'none';
+}
+
+/** diff 界面要显示的内容 */
+export type DiffContent =
+  | { kind: 'text'; original: string; modified: string }
+  /** 图片：两侧各是一个 data URI，那一侧没有文件时为 undefined */
+  | { kind: 'image'; original?: string; modified?: string }
+  | { kind: 'binary' }
+  | { kind: 'tooLarge' };
+
+/** diff 里代码块的勾选情况：excluded 是不提交的代码块的标识 */
+export interface ChunkSelection {
+  state: 'all' | 'partial' | 'none';
+  excluded: string[];
 }
 
 /** 仓库停在一个没做完的操作上 */
@@ -116,7 +130,20 @@ export type ExtensionMessage =
   | { type: 'operationResult'; success: boolean; message: string }
   | { type: 'setLoading'; loading: boolean }
   | { type: 'setActiveBranch'; branch: string }
-  | { type: 'loadDiff'; path: string; hash: string; raw: string }
+  | {
+      type: 'loadDiff';
+      path: string;
+      oldPath?: string;
+      /** LOCAL、UNTRACKED 或提交 hash */
+      source: string;
+      originalLabel: string;
+      modifiedLabel: string;
+      content: DiffContent;
+      /** 右侧能否编辑（只有本地改动可以，编辑后写回工作区文件） */
+      editable: boolean;
+      /** 代码块勾选情况；不传表示这个 diff 不能按块勾选 */
+      selection?: ChunkSelection;
+    }
   | { type: 'loadLastCommitMessage'; message: string }
   | { type: 'loadMessageHistory'; messages: string[] }
   | { type: 'requestDone'; requestId: number; success: boolean; message?: string };
@@ -155,9 +182,20 @@ export type WebviewMessage =
   | { type: 'showCreateBranchInput'; hash: string }
   | { type: 'showCreateTagInput'; hash: string }
   // Diff
-  | { type: 'revertHunk'; path: string; hunkPatch: string }
-  | { type: 'navigateToChange'; path: string; line: number }
-  | { type: 'openInEditor'; path: string }
+  | { type: 'writeFile'; path: string; content: string }
+  | {
+      type: 'setChunkSelection';
+      path: string;
+      /** 不提交的代码块标识 */
+      excluded: string[];
+      /** 代码块总数 */
+      total: number;
+      /** 只应用勾选的代码块后的文件内容，提交时用它 */
+      partialContent: string;
+      /** 计算时右侧文件的内容；提交时如果文件已经变了，这份选择就作废 */
+      basedOn: string;
+    }
+  | { type: 'openInEditor'; path: string; line?: number }
   | { type: 'openAdjacentFileDiff'; direction: 'prev' | 'next' }
   // 合并编辑器
   | { type: 'saveMergeResult'; path: string; content: string }

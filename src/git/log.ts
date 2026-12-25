@@ -156,27 +156,3 @@ function mapStatus(code: string): ChangedFile['status'] {
   }
 }
 
-/**
- * 取一个文件的 diff 文本。
- * hash 可以是提交 hash，也可以是 LOCAL（工作区对比最近一次提交）、UNTRACKED（未跟踪的新文件）。
- * 重命名的文件要传原路径 oldPath，否则会显示成整个文件新增。
- */
-export async function getFileDiff(git: GitRunner, hash: string, filePath: string, oldPath?: string): Promise<string> {
-  const diffArgs = ['--diff-algorithm=histogram', '-U3', '-M'];
-  const paths = oldPath ? [oldPath, filePath] : [filePath];
-  if (hash === 'LOCAL') {
-    const hasCommits = await git.tryRun(['rev-parse', '--verify', '-q', 'HEAD']) !== undefined;
-    return git.run(['diff', ...diffArgs, hasCommits ? 'HEAD' : EMPTY_TREE, '--', ...paths]);
-  }
-  if (hash === 'UNTRACKED') {
-    // 未跟踪文件没有旧版本，--no-index 和空文件对比；有差异时退出码是 1，属于正常
-    return git.run(['diff', '--no-index', ...diffArgs, '--', '/dev/null', filePath], { ignoreExitCode: true });
-  }
-  const parent = (await git.tryRun(['rev-parse', '--verify', '-q', `${hash}^1`]))?.trim() || EMPTY_TREE;
-  return git.run(['diff', ...diffArgs, parent, hash, '--', ...paths]);
-}
-
-/** 读取某个版本下文件的内容。ref 为空字符串表示暂存区里的版本 */
-export function getFileContentAt(git: GitRunner, ref: string, filePath: string): Promise<string> {
-  return git.run(['show', `${ref}:${filePath}`]);
-}

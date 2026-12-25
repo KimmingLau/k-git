@@ -12,6 +12,8 @@ export interface CommitOptions {
 export interface CommitPath {
   path: string;
   oldPath?: string;
+  /** 只提交文件里的一部分改动时，这里是要提交的完整文件内容；不传则提交工作区里的整个文件 */
+  content?: string;
 }
 
 /** 让 git 从标准输入读路径列表：路径之间用 NUL 分隔，并且按字面匹配（文件名里的 * ? [ 不当通配符） */
@@ -35,7 +37,13 @@ export function commitChanges(
   return git.write(async () => {
     const indexFile = path.join(os.tmpdir(), `kgit-index-${process.pid}-${Date.now()}`);
     const env = { GIT_INDEX_FILE: indexFile };
-    const paths = changes.flatMap(change => change.oldPath ? [change.oldPath, change.path] : [change.path]);
+    // 整个提交的文件直接从工作区加入；部分提交的文件只把原路径的删除加入，内容另外写
+    const paths = changes.flatMap(change => {
+      const whole = change.content === undefined ? [change.path] : [];
+      return change.oldPath ? [change.oldPath, ...whole] : whole;
+    });
+    const partial = changes.filter(change => change.content !== undefined);
+    const syncPaths = changes.flatMap(change => change.oldPath ? [change.oldPath, change.path] : [change.path]);
     try {
       const hasCommits = await git.tryRun(['rev-parse', '--verify', '-q', 'HEAD']) !== undefined;
       await git.run(hasCommits ? ['read-tree', 'HEAD'] : ['read-tree', '--empty'], { env });
@@ -43,16 +51,29 @@ export function commitChanges(
         // add -A 同时处理新增、修改和删除
         await git.run(['--literal-pathspecs', 'add', '-A', ...PATHS_FROM_STDIN], { env, input: toPathInput(paths) });
       }
+      for (const change of partial) {
+        await stageContent(git, env, change.path, change.content as string);
+      }
       await git.run(buildCommitArgs(options), { env, input: message });
-      if (paths.length > 0) {
+      if (syncPaths.length > 0) {
         // 真正的暂存区还是提交前的样子，把已提交的文件同步成新提交里的内容
-        await git.run(['--literal-pathspecs', 'reset', '-q', ...PATHS_FROM_STDIN], { input: toPathInput(paths) });
+        await git.run(['--literal-pathspecs', 'reset', '-q', ...PATHS_FROM_STDIN], { input: toPathInput(syncPaths) });
       }
     } finally {
       await fs.rm(indexFile, { force: true });
       await fs.rm(`${indexFile}.lock`, { force: true });
     }
   });
+}
+
+/** 把一份指定的内容（而不是工作区里的文件）放进临时暂存区 */
+async function stageContent(git: GitRunner, env: Record<string, string>, filePath: string, content: string): Promise<void> {
+  // --path 让 git 按这个文件的规则处理换行符，和 git add 的结果一致
+  const blob = (await git.run(['hash-object', '-w', `--path=${filePath}`, '--stdin'], { input: content })).trim();
+  // 文件已存在就沿用原来的权限位（例如可执行），新文件用普通文件的 100644
+  const existing = await git.run(['ls-files', '-s', '--', filePath], { env });
+  const mode = existing.split(' ')[0] || '100644';
+  await git.run(['update-index', '--add', '--cacheinfo', `${mode},${blob},${filePath}`], { env });
 }
 
 /**
@@ -102,7 +123,3 @@ export function resetToCommit(git: GitRunner, hash: string, mode: ResetMode): Pr
   return git.write(() => git.run(['reset', `--${mode}`, hash]));
 }
 
-/** 撤销 diff 里的一块改动：把这块改动从工作区文件里反向打回去 */
-export function revertHunk(git: GitRunner, hunkPatch: string): Promise<string> {
-  return git.write(() => git.run(['apply', '-R', '--whitespace=nowarn', '-'], { input: hunkPatch }));
-}

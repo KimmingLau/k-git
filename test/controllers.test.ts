@@ -85,7 +85,7 @@ describe('SidebarController', () => {
     await app.sidebar.receive({ type: 'ready' });
     const loaded = last('sidebar', 'loadChanges')!;
     expect(loaded.changes).toHaveLength(6);
-    expect(loaded.changes.every(change => !change.included)).toBe(true);
+    expect(loaded.changes.every(change => change.included === 'none')).toBe(true);
     expect(loaded.branch).toBe('main');
     expect(loaded.operation).toBeUndefined();
     // 未跟踪的文件排在最后
@@ -98,14 +98,14 @@ describe('SidebarController', () => {
     await app.sidebar.receive({ type: 'ready' });
     await app.sidebar.receive({ type: 'setIncluded', paths: ['src/main.ts', 'will-delete.txt'], included: true });
     await app.sidebar.receive({ type: 'setIncluded', paths: ['will-delete.txt'], included: false });
-    expect(last('sidebar', 'loadChanges')!.changes.filter(change => change.included).map(change => change.path)).toEqual(['src/main.ts']);
+    expect(last('sidebar', 'loadChanges')!.changes.filter(change => change.included === 'all').map(change => change.path)).toEqual(['src/main.ts']);
 
     await app.sidebar.receive({ type: 'commitChanges', message: 'feat: main only', requestId: 7 });
     expect(last('sidebar', 'requestDone')).toEqual({ type: 'requestDone', requestId: 7, success: true, message: undefined });
     expect(repo.git('show', '--name-only', '--format=', 'HEAD').trim()).toBe('src/main.ts');
     const after = last('sidebar', 'loadChanges')!.changes;
     expect(after.map(change => change.path)).not.toContain('src/main.ts');
-    expect(after.some(change => change.included)).toBe(false);
+    expect(after.some(change => change.included !== 'none')).toBe(false);
   });
 
   it('什么都没勾选就提交：提示错误并回报失败', async () => {
@@ -174,7 +174,13 @@ describe('SidebarController', () => {
     await app.sidebar.receive({ type: 'ready' });
     await app.sidebar.receive({ type: 'showChangeDiff', path: 'src/main.ts' });
     expect(host.revealed.pop()).toEqual({ view: 'diff', title: 'main.ts (Local changes)' });
-    expect(last('diff', 'loadDiff')).toMatchObject({ path: 'src/main.ts', hash: 'LOCAL' });
+    const loaded = last('diff', 'loadDiff')!;
+    expect(loaded).toMatchObject({ path: 'src/main.ts', source: 'LOCAL', originalLabel: 'HEAD', editable: true, selection: { state: 'none' } });
+    expect(loaded.content).toEqual({
+      kind: 'text',
+      original: 'const a = 1;\nconst b = 2;\nconst c = 3;\n',
+      modified: 'const a = 1;\nconst b = 20;\nconst c = 3;\nconst d = 4;\n',
+    });
 
     await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'next' });
     expect(last('diff', 'loadDiff')?.path).not.toBe('src/main.ts');
@@ -214,13 +220,87 @@ describe('LogController', () => {
     await app.log.receive({ type: 'getCommitDetail', hash: head });
     const files = last('log', 'loadCommitDetail')!.detail.files.map(file => file.path);
     await app.log.receive({ type: 'getFileDiff', hash: head, path: files[0] });
-    expect(last('diff', 'loadDiff')).toMatchObject({ path: files[0], hash: head });
+    expect(last('diff', 'loadDiff')).toMatchObject({ path: files[0], source: head, editable: false, selection: undefined });
     await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'next' });
     expect(last('diff', 'loadDiff')?.path).toBe(files[1]);
   });
 });
 
+describe('按代码块提交', () => {
+  const original = 'const a = 1;\nconst b = 2;\nconst c = 3;\n';
+  const modified = 'const a = 1;\nconst b = 20;\nconst c = 3;\nconst d = 4;\n';
+  // 只提交 "b = 20" 这一块，不提交新增的 "d = 4"
+  const partialContent = 'const a = 1;\nconst b = 20;\nconst c = 3;\n';
+
+  it('只提交文件里勾选的那部分，其余改动留在工作区', async () => {
+    const { app, last, repo } = await setup('dirty');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive({ type: 'showChangeDiff', path: 'src/main.ts' });
+    await app.diff.receive({ type: 'setChunkSelection', path: 'src/main.ts', excluded: ['chunk-2'], total: 2, partialContent, basedOn: modified });
+    expect(last('sidebar', 'loadChanges')!.changes.find(change => change.path === 'src/main.ts')?.included).toBe('partial');
+
+    await app.sidebar.receive({ type: 'commitChanges', message: 'feat: b only' });
+    expect(repo.git('show', 'HEAD:src/main.ts')).toBe(partialContent);
+    // 工作区文件没被动过，剩下的那块改动还在
+    expect(repo.read('src/main.ts')).toBe(modified);
+    expect(repo.git('diff', '--stat', '--', 'src/main.ts')).toContain('1 insertion(+)');
+    expect(last('diff', 'loadDiff')!.content).toMatchObject({ original: partialContent, modified });
+  });
+
+  it('选好之后文件又被改了：拒绝提交并说明原因', async () => {
+    const { app, host, repo } = await setup('dirty');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.diff.receive({ type: 'setChunkSelection', path: 'src/main.ts', excluded: ['chunk-2'], total: 2, partialContent, basedOn: modified });
+    repo.write('src/main.ts', `${modified}const e = 5;\n`);
+    await app.sidebar.receive({ type: 'commitChanges', message: 'stale' });
+    expect(host.errors[0]).toContain('src/main.ts changed after you chose which parts to commit');
+    expect(repo.git('rev-list', '--count', 'HEAD').trim()).toBe('1');
+  });
+
+  it('取消所有块等于不提交这个文件，勾回所有块等于整个提交', async () => {
+    const { app, last } = await setup('dirty');
+    await app.sidebar.receive({ type: 'ready' });
+    const stateOf = () => last('sidebar', 'loadChanges')!.changes.find(change => change.path === 'src/main.ts')?.included;
+    await app.diff.receive({ type: 'setChunkSelection', path: 'src/main.ts', excluded: [], total: 2, partialContent: modified, basedOn: modified });
+    expect(stateOf()).toBe('all');
+    await app.diff.receive({ type: 'setChunkSelection', path: 'src/main.ts', excluded: ['a', 'b'], total: 2, partialContent: original, basedOn: modified });
+    expect(stateOf()).toBe('none');
+  });
+
+  it('CRLF 文件部分提交后仓库里仍是 CRLF', async () => {
+    const { app, repo } = await setup('crlf');
+    await app.sidebar.receive({ type: 'ready' });
+    repo.write('windows.txt', 'line 1\r\nline two\r\nline 3\r\nline 4\r\n');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.diff.receive({
+      type: 'setChunkSelection', path: 'windows.txt', excluded: ['x'], total: 2,
+      partialContent: 'line 1\nline two\nline 3\n', basedOn: 'line 1\nline two\nline 3\nline 4\n',
+    });
+    await app.sidebar.receive({ type: 'commitChanges', message: 'crlf partial' });
+    expect(repo.git('show', 'HEAD:windows.txt')).toBe('line 1\r\nline two\r\nline 3\r\n');
+  });
+});
+
 describe('DiffController', () => {
+  it('在 diff 里编辑后写回文件，保持原来的 CRLF', async () => {
+    const { app, repo } = await setup('crlf');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.diff.receive({ type: 'writeFile', path: 'windows.txt', content: 'line 1\nedited\nline 3\n' });
+    expect(repo.read('windows.txt')).toBe('line 1\r\nedited\r\nline 3\r\n');
+  });
+
+  it('图片和二进制文件不当文本显示', async () => {
+    const { app, last, repo } = await setup('linear');
+    repo.write('logo.png', 'not really a png');
+    repo.write('data.bin', 'a\u0000b');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive({ type: 'showChangeDiff', path: 'logo.png' });
+    expect(last('diff', 'loadDiff')!.content).toMatchObject({ kind: 'image', original: undefined });
+    expect((last('diff', 'loadDiff')!.content as { modified: string }).modified).toMatch(/^data:image\/png;base64,/);
+    await app.sidebar.receive({ type: 'showChangeDiff', path: 'data.bin' });
+    expect(last('diff', 'loadDiff')!.content).toEqual({ kind: 'binary' });
+  });
+
   it('保存了正在显示的文件后重新读取 diff', async () => {
     const { app, received, repo } = await setup('dirty');
     await app.sidebar.receive({ type: 'ready' });

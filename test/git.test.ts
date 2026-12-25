@@ -2,7 +2,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 import * as branches from '../src/git/branches';
-import * as commit from '../src/git/commit';
 import { GitError } from '../src/git/GitRunner';
 import { GraphLayout } from '../src/git/GraphLayout';
 import * as log from '../src/git/log';
@@ -143,18 +142,6 @@ describe('log', () => {
     expect(byPath.get('to-delete.txt')).toMatchObject({ status: 'deleted', deletions: 1 });
   });
 
-  it('能取到各种来源的文件 diff', async () => {
-    const { git, repo } = useScenario('dirty');
-    expect(await log.getFileDiff(git, 'LOCAL', 'src/main.ts')).toContain('+const b = 20;');
-    expect(await log.getFileDiff(git, 'LOCAL', 'staged-new.txt')).toContain('+staged');
-    // 重命名的文件带上原路径，diff 里显示的是改名而不是整个文件新增
-    expect(await log.getFileDiff(git, 'LOCAL', 'was renamed.txt', 'will rename.txt')).toContain('rename from will rename.txt');
-    const untracked = await log.getFileDiff(git, 'UNTRACKED', 'new dir/新文件.txt');
-    expect(untracked).toContain('@@ -0,0 +1 @@');
-    expect(untracked).toContain('+untracked');
-    const rootDiff = await log.getFileDiff(git, repo.git('rev-parse', 'HEAD').trim(), 'src/main.ts');
-    expect(rootDiff).toContain('+const a = 1;');
-  });
 });
 
 describe('GraphLayout', () => {
@@ -210,18 +197,6 @@ describe('branches', () => {
     expect((await branches.getBranches(git)).map(branch => branch.name)).not.toContain('topic/new');
     await branches.deleteRemoteBranch(git, 'origin/feature/login');
     expect((await branches.getBranches(git)).map(branch => branch.name)).not.toContain('origin/feature/login');
-  });
-});
-
-describe('revertHunk', () => {
-  it('撤销工作区里的一块改动', async () => {
-    const { git, repo } = useScenario('dirty');
-    const patch = [
-      '--- a/src/main.ts', '+++ b/src/main.ts', '@@ -1,3 +1,3 @@',
-      ' const a = 1;', '-const b = 2;', '+const b = 20;', ' const c = 3;', '',
-    ].join('\n');
-    await commit.revertHunk(git, patch);
-    expect(repo.read('src/main.ts')).toBe('const a = 1;\nconst b = 2;\nconst c = 3;\nconst d = 4;\n');
   });
 });
 

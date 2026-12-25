@@ -1,258 +1,79 @@
-/* Side-by-side diff viewer — VSCode CSS variables */
+/* Diff 页面的布局，以及把 CodeMirror 的差异配色换成编辑器主题里的颜色 */
+html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+body.kg-root { background: var(--vscode-editor-background); }
 
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-body {
-  font-family: var(--vscode-editor-font-family, 'Menlo', 'Monaco', 'Courier New', monospace);
-  font-size: var(--vscode-editor-font-size, 13px);
-  background: var(--vscode-editor-background, #1e1e1e);
-  color: var(--vscode-editor-foreground, #d4d4d4);
-  overflow: hidden;
-  height: 100vh;
-}
-
-#root { height: 100vh; display: flex; flex-direction: column; }
-
-/* ── Navigation bar ──────────────────────────────────────────────────────── */
-
-.diff-nav-bar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px 8px;
-  background: var(--vscode-editorGroupHeader-tabsBackground, #252526);
-  border-bottom: 1px solid var(--vscode-panel-border, #333);
-  flex-shrink: 0;
-}
-
-.nav-btn {
-  background: transparent;
-  border: none;
-  color: var(--vscode-icon-foreground, #c5c5c5);
-  cursor: pointer;
-  font-size: 14px;
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  line-height: 1;
-}
-.nav-btn:hover:not(:disabled) {
-  background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.1));
-  color: var(--vscode-foreground, #fff);
-}
-.nav-btn:disabled { opacity: 0.35; cursor: default; }
-
-.nav-hint {
-  margin-left: 4px;
-  font-size: 11px;
-  color: var(--vscode-descriptionForeground, #888);
-  min-width: 36px;
-}
-
-/* ── App shell ───────────────────────────────────────────────────────────── */
-
-.diff-app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.diff-app { display: flex; flex-direction: column; height: 100%; }
 
 .diff-toolbar {
-  display: flex;
-  align-items: center;
-  padding: 4px 10px;
-  background: var(--vscode-editorGroupHeader-tabsBackground, #252526);
-  border-bottom: 1px solid var(--vscode-panel-border, #444);
-  gap: 8px;
-  flex-shrink: 0;
-  font-size: 12px;
-}
-.diff-toolbar-path {
-  font-weight: 600;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex; align-items: center; gap: 2px; flex-shrink: 0;
+  padding: 4px 8px; border-bottom: 1px solid var(--kg-border);
   white-space: nowrap;
 }
-.diff-toolbar-badge {
-  font-size: 10px;
-  padding: 1px 6px;
+.diff-counter { margin: 0 6px; color: var(--kg-muted); font-variant-numeric: tabular-nums; }
+.diff-separator { width: 1px; height: 16px; margin: 0 6px; background: var(--kg-border); }
+.diff-path { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.diff-path .codicon { color: var(--kg-muted); }
+.diff-sides { margin-left: 12px; color: var(--kg-muted); font-size: 0.92em; flex-shrink: 0; }
+.kg-icon-button:disabled { opacity: 0.4; cursor: default; }
+
+.diff-notice { padding: 40px 20px; text-align: center; color: var(--kg-muted); }
+.diff-images { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; overflow: auto; }
+.diff-images figure { margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.diff-images figcaption { color: var(--kg-muted); }
+.diff-images img { max-width: 100%; border: 1px solid var(--kg-border); border-radius: var(--kg-control-radius); }
+
+/* ── 编辑器 ── */
+.diff-editor { flex: 1; min-height: 0; overflow: hidden; }
+.diff-editor .cm-mergeView, .diff-editor > .cm-editor { height: 100%; }
+
+/* 整行的底色：左侧（旧）偏红，右侧（新）偏绿 */
+.diff-editor .cm-merge-a .cm-changedLine,
+.diff-editor .cm-deletedChunk {
+  background: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.14)) !important;
+}
+.diff-editor .cm-merge-b .cm-changedLine,
+.diff-editor .cm-inlineChangedLine,
+.diff-editor .cm-insertedLine {
+  background: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.18)) !important;
+}
+/* 行内具体改了哪几个字符：颜色再深一档 */
+.diff-editor .cm-merge-a .cm-changedText,
+.diff-editor .cm-deletedChunk .cm-deletedText {
+  background: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.25)) !important;
   border-radius: 3px;
-  background: var(--vscode-badge-background, #4d4d4d);
-  color: var(--vscode-badge-foreground, #ccc);
 }
-.diff-toolbar-hint {
-  font-size: 11px;
-  color: var(--vscode-descriptionForeground, #888);
+.diff-editor .cm-merge-b .cm-changedText {
+  background: var(--vscode-diffEditor-insertedTextBackground, rgba(156, 204, 44, 0.25)) !important;
+  border-radius: 3px;
 }
+.diff-editor .cm-deletedChunk del, .diff-editor .cm-deletedLine { text-decoration: none; }
 
-.diff-empty {
-  display: flex; align-items: center; justify-content: center;
-  height: 100%;
-  color: var(--vscode-descriptionForeground, #888);
-  font-size: 13px;
+/* 两栏之间放"撤销这块改动"按钮的窄列 */
+.diff-editor .cm-merge-revert {
+  width: 26px;
+  border-left: 1px solid var(--kg-border);
+  border-right: 1px solid var(--kg-border);
 }
-
-/* ── 3-column grid container ─────────────────────────────────────────────── */
-/*  col-code-left | col-gutter | col-code-right  */
-
-.diff-container {
-  flex: 1;
-  overflow: auto;
-  display: grid;
-  grid-template-columns: 1fr 90px 1fr;
-  grid-auto-rows: min-content;
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: var(--vscode-editor-font-size, 13px);
-  min-height: 0;
+.kg-revert-chunk {
+  display: grid; place-items: center; width: 20px; height: 20px; padding: 0; margin: 0 2px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--kg-muted); cursor: pointer;
+  font-size: 14px !important;
+  transition: background var(--kg-ease), color var(--kg-ease);
 }
+.kg-revert-chunk:hover { background: var(--kg-hover); color: var(--kg-fg); }
+.diff-editor .cm-merge-revert button { position: absolute; }
+.diff-editor .cm-deletedChunk .cm-chunkButtons { top: 1px; }
 
-/* ── 2-column single-panel container (untracked/new files) ───────────────── */
-/*  col-linenum | col-code  */
+/* 改动块旁边的勾选框 */
+.kg-chunk-gutter { padding: 0 2px; }
+.kg-chunk-gutter .cm-gutterElement { display: flex; align-items: center; justify-content: center; width: 22px; cursor: pointer; }
+.kg-chunk-gutter .kg-check { background-color: var(--vscode-editor-background); }
+.kg-chunk-gutter .kg-check.is-checked { background-color: var(--kg-accent); }
 
-.diff-container-single {
-  flex: 1;
-  overflow: auto;
-  display: grid;
-  grid-template-columns: 44px 1fr;
-  grid-auto-rows: min-content;
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: var(--vscode-editor-font-size, 13px);
-  min-height: 0;
+/* 折叠起来的未改动代码 */
+.diff-editor .cm-collapsedLines {
+  margin: 2px 8px; padding: 2px 12px;
+  border-radius: 999px; background: var(--kg-hover) !important; color: var(--kg-muted) !important;
+  font-family: var(--vscode-font-family); font-size: 12px; text-align: center; cursor: pointer;
 }
-
-.diff-row-single {
-  display: contents;
-}
-
-.hunk-header-row-single {
-  grid-column: 1 / -1;
-  background: var(--vscode-diffEditor-unchangedRegionBackground, #1e1e2e);
-  color: var(--vscode-descriptionForeground, #888);
-  padding: 2px 8px;
-  font-size: 11px;
-}
-
-/* ── Column header row ───────────────────────────────────────────────────── */
-
-.diff-header-row {
-  display: contents;
-}
-.diff-header-row > div {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background: var(--vscode-editorGroupHeader-tabsBackground, #252526);
-  border-bottom: 1px solid var(--vscode-panel-border, #444);
-  padding: 3px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--vscode-descriptionForeground, #888);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  user-select: none;
-}
-
-/* ── Hunk header ─────────────────────────────────────────────────────────── */
-
-.hunk-header-row {
-  grid-column: 1 / -1;
-  background: rgba(61, 133, 230, 0.08);
-  border-top: 1px solid var(--vscode-panel-border, #333);
-  border-bottom: 1px solid var(--vscode-panel-border, #333);
-  padding: 2px 10px;
-  font-size: 11px;
-  color: #3b9fe8;
-  font-family: var(--vscode-editor-font-family, monospace);
-  white-space: pre;
-}
-
-/* ── Diff rows ───────────────────────────────────────────────────────────── */
-
-.diff-row { display: contents; }
-.diff-row > div { line-height: 20px; }
-
-.diff-row-single { display: contents; }
-.diff-row-single > div { line-height: 20px; }
-
-/* line number columns */
-.col-linenum {
-  background: var(--vscode-editorGutter-background, #1e1e1e);
-  color: var(--vscode-editorLineNumber-foreground, #858585);
-  text-align: right;
-  padding: 0 6px 0 4px;
-  user-select: none;
-  white-space: nowrap;
-  font-size: 11px;
-  border-right: 1px solid var(--vscode-panel-border, #2d2d2d);
-}
-.linenum-left  { border-right: none; }
-.linenum-right { border-left: 1px solid var(--vscode-panel-border, #2d2d2d); border-right: none; }
-
-/* code columns */
-.col-code {
-  white-space: pre;
-  padding: 0 8px;
-  background: var(--vscode-editor-background, #1e1e1e);
-}
-.code-left  { }
-.code-right { }
-
-/* center gutter: both line numbers + optional controls */
-.col-gutter {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 0 3px;
-  background: var(--vscode-editorGutter-background, #1e1e1e);
-  border-left: 1px solid var(--vscode-panel-border, #2d2d2d);
-  border-right: 1px solid var(--vscode-panel-border, #2d2d2d);
-  font-size: 11px;
-  color: var(--vscode-editorLineNumber-foreground, #858585);
-  white-space: nowrap;
-  user-select: none;
-}
-.gutter-ln { min-width: 28px; font-size: 11px; }
-.gutter-ln-old { text-align: right; }
-.gutter-ln-new { text-align: left; }
-.gutter-sep { opacity: 0.3; font-size: 11px; }
-
-/* ── Row type backgrounds ────────────────────────────────────────────────── */
-
-.row-del-only  .code-left  { background: rgba(241,76,76,0.18); }
-.row-add-only  .code-right { background: rgba(115,201,145,0.18); }
-.row-changed   .code-left  { background: rgba(241,76,76,0.18); }
-.row-changed   .code-right { background: rgba(115,201,145,0.18); }
-.row-changed .col-gutter, .row-del-only .col-gutter, .row-add-only .col-gutter {
-  background: rgba(255,255,255,0.03);
-}
-
-/* ── Diff prefix (−/+/ ) ─────────────────────────────────────────────────── */
-
-.diff-prefix { user-select: none; margin-right: 3px; }
-.minus { color: #f14c4c; }
-.plus  { color: #73c991; }
-
-.code-content { }
-
-/* ── Revert button & chunk checkbox ─────────────────────────────────────── */
-
-.revert-icon {
-  cursor: pointer;
-  font-size: 12px;
-  line-height: 1;
-  flex-shrink: 0;
-  color: var(--vscode-editorLineNumber-foreground, #858585);
-  opacity: 0.7;
-  user-select: none;
-}
-.revert-icon:hover { opacity: 1; color: var(--vscode-errorForeground, #f14c4c); }
-
-.chunk-checkbox {
-  cursor: pointer;
-  width: 13px;
-  height: 13px;
-  accent-color: var(--vscode-checkbox-selectBackground, #0e639c);
-  flex-shrink: 0;
-}
+.diff-editor .cm-collapsedLines:hover { background: var(--kg-accent-soft) !important; color: var(--kg-fg) !important; }

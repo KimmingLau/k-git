@@ -1,3 +1,4 @@
+import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as branches from '../git/branches';
 import * as changes from '../git/changes';
@@ -5,14 +6,29 @@ import * as commit from '../git/commit';
 import * as operation from '../git/operation';
 import * as remote from '../git/remote';
 import { Repository } from '../git/RepositoryManager';
-import { ChangeEntry, OperationKind, WebviewMessage } from '../git/types';
+import { ChangeEntry, ChunkSelection, OperationKind, WebviewMessage } from '../git/types';
 import { t } from '../i18n';
 import { Controller } from './Controller';
 
+/** 只提交文件里一部分代码块时记下的选择 */
+interface PartialSelection {
+  /** 不提交的代码块标识 */
+  excluded: string[];
+  /** 只应用勾选的代码块后的文件内容 */
+  content: string;
+  /** 做选择时工作区文件的内容；文件之后又变了，这份选择就不能用了 */
+  basedOn: string;
+}
+
+/** 一个文件的勾选情况：整个提交，或只提交一部分 */
+type Inclusion = 'all' | PartialSelection;
+
+const toLf = (text: string) => text.replace(/\r\n/g, '\n');
+
 /** 侧边栏（提交面板 + 分支列表）的控制器 */
 export class SidebarController extends Controller {
-  /** 每个仓库里勾选了要提交的文件路径 */
-  private readonly includedByRepo = new Map<string, Set<string>>();
+  /** 每个仓库里勾选了要提交的文件：路径 → 勾选情况 */
+  private readonly includedByRepo = new Map<string, Map<string, Inclusion>>();
   private entries: ChangeEntry[] = [];
   private currentOperation?: OperationKind;
   private currentFilePath = '';
@@ -28,13 +44,18 @@ export class SidebarController extends Controller {
     // 已经不在改动列表里的文件，勾选记录也一起清掉
     const included = this.includedOf(repository);
     const existingPaths = new Set(changeList.map(change => change.path));
-    for (const includedPath of included) {
+    for (const includedPath of included.keys()) {
       if (!existingPaths.has(includedPath)) included.delete(includedPath);
     }
+    const stateOf = (filePath: string): ChangeEntry['included'] => {
+      const inclusion = included.get(filePath);
+      if (!inclusion) return 'none';
+      return inclusion === 'all' ? 'all' : 'partial';
+    };
     // 顺序和界面一致：冲突 → 已跟踪的改动 → 未跟踪的文件
     const groupOrder = (kind: ChangeEntry['kind']) => kind === 'conflict' ? 0 : kind === 'untracked' ? 2 : 1;
     this.entries = changeList
-      .map(change => ({ ...change, included: included.has(change.path) }))
+      .map(change => ({ ...change, included: stateOf(change.path) }))
       .sort((left, right) => groupOrder(left.kind) - groupOrder(right.kind));
     this.currentOperation = operation.getOperation(repository);
     this.send({ type: 'loadChanges', changes: this.entries, operation: this.currentOperation, branch });
@@ -49,10 +70,11 @@ export class SidebarController extends Controller {
       case 'setIncluded': {
         const included = this.includedOf(repository);
         for (const filePath of message.paths) {
-          if (message.included) included.add(filePath);
+          if (message.included) included.set(filePath, 'all');
           else included.delete(filePath);
         }
-        await this.refresh();
+        // diff 里的代码块勾选框要跟着变
+        await Promise.all([this.refresh(), this.app.diff.refresh()]);
         return;
       }
       case 'commitChanges':
@@ -164,6 +186,32 @@ export class SidebarController extends Controller {
     await this.app.refreshAll();
   }
 
+  /** diff 界面里勾选或取消了代码块：记下这个文件只提交哪一部分 */
+  async setChunkSelection(
+    repository: Repository,
+    selection: Extract<WebviewMessage, { type: 'setChunkSelection' }>,
+  ): Promise<void> {
+    const included = this.includedOf(repository);
+    if (selection.excluded.length === 0) {
+      included.set(selection.path, 'all');
+    } else if (selection.excluded.length >= selection.total) {
+      included.delete(selection.path);
+    } else {
+      included.set(selection.path, { excluded: selection.excluded, content: selection.partialContent, basedOn: selection.basedOn });
+    }
+    await this.refresh();
+  }
+
+  /** 一个文件在 diff 里的代码块勾选情况；这个文件不能按块勾选时返回 undefined */
+  chunkSelectionOf(repository: Repository, filePath: string): ChunkSelection | undefined {
+    const entry = this.entries.find(candidate => candidate.path === filePath);
+    // 冲突和删除的文件只能整个处理；合并等操作进行中时不能只提交一部分
+    if (!entry || entry.kind === 'conflict' || entry.kind === 'deleted' || operation.getOperation(repository)) return undefined;
+    const inclusion = this.includedOf(repository).get(filePath);
+    if (!inclusion) return { state: 'none', excluded: [] };
+    return inclusion === 'all' ? { state: 'all', excluded: [] } : { state: 'partial', excluded: inclusion.excluded };
+  }
+
   /** 提交勾选的文件；合并进行中时提交全部结果。push 为 true 时提交后接着推送 */
   private async commit(
     repository: Repository,
@@ -176,9 +224,10 @@ export class SidebarController extends Controller {
       if (operation.getOperation(repository) === 'merge') {
         await commit.commitAll(git, message.message, options);
       } else {
-        const selected = this.entries.filter(entry => entry.included);
+        const selected = this.entries.filter(entry => entry.included !== 'none');
         if (selected.length === 0 && !message.amend) throw new Error(t('Select the files to commit first'));
-        await commit.commitChanges(git, message.message, selected, options);
+        const paths = await Promise.all(selected.map(entry => this.toCommitPath(repository, entry)));
+        await commit.commitChanges(git, message.message, paths, options);
       }
       this.includedOf(repository).clear();
       if (message.push) {
@@ -215,10 +264,23 @@ export class SidebarController extends Controller {
     }
   }
 
-  private includedOf(repository: Repository): Set<string> {
+  /** 把一个勾选的文件转成提交用的条目；只提交一部分时带上要提交的内容 */
+  private async toCommitPath(repository: Repository, entry: ChangeEntry): Promise<commit.CommitPath> {
+    const inclusion = this.includedOf(repository).get(entry.path);
+    if (!inclusion || inclusion === 'all') return { path: entry.path, oldPath: entry.oldPath };
+    const onDisk = await fs.readFile(path.join(repository.root, entry.path), 'utf8');
+    if (toLf(onDisk) !== toLf(inclusion.basedOn)) {
+      throw new Error(t('{0} changed after you chose which parts to commit. Open its diff to review the selection, then commit again.', entry.path));
+    }
+    // 界面里的内容统一用 LF；文件本身是 CRLF 的话要转回去
+    const content = onDisk.includes('\r\n') ? toLf(inclusion.content).replace(/\n/g, '\r\n') : inclusion.content;
+    return { path: entry.path, oldPath: entry.oldPath, content };
+  }
+
+  private includedOf(repository: Repository): Map<string, Inclusion> {
     let included = this.includedByRepo.get(repository.id);
     if (!included) {
-      included = new Set();
+      included = new Map();
       this.includedByRepo.set(repository.id, included);
     }
     return included;

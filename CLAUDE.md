@@ -81,7 +81,13 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 ### Design system — `webview-ui/src/shared/ui/`
 - `tokens.css` — design variables (`--kg-*`), all colors derived from `--vscode-*` theme variables. Shape language is "capsule": large radii, pill buttons, round checkboxes, inset rounded row selection.
 - `components.css` + `index.tsx` — `Icon` (codicons), `Button`, `IconButton`, `Checkbox` (tri-state), `Chip`, `useContextMenu`, `useDragResize`. New UI must use these and the `kg-*` classes; do not hand-roll menus, buttons or hard-coded colors.
-- `sidebar/` is already on the design system. `log/`, `diff/`, `merge/` still use their old styles until their phase.
+- `sidebar/` and `diff/` are on the design system. `log/` and `merge/` still use their old styles until their phase.
+
+### Diff viewer — `webview-ui/src/diff/` (CodeMirror 6)
+- The controller sends both file contents (`loadDiff.content`), not a patch. `src/git/diffContent.ts` reads the two sides and classifies text / image / binary / too large.
+- `editor.ts` wraps `@codemirror/merge` (split `MergeView` or `unifiedMergeView`), adds the per-chunk checkbox gutter and revert buttons. `languages.ts` lazy-loads syntax highlighting by file extension.
+- Local changes are editable; edits are debounced and written back with `writeFile` (line endings of the file on disk are kept).
+- Per-chunk commit: `chunks.ts` gives each chunk a content-based key and computes the "only checked chunks applied" file content. The webview sends it with `setChunkSelection`; `SidebarController` stores it and `commitChanges` stages that content via `hash-object` + `update-index --cacheinfo`. If the file changed on disk after the selection was made, the commit is refused with an explanation.
 
 ### i18n
 - Source strings are English: `t('Merged {0}', name)` from `src/i18n.ts` (webview: `shared/i18n.ts`). Chinese lives in `src/i18n.zh-cn.ts`, keyed by the English text.
@@ -96,8 +102,8 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 
 ### Tests
 - `scripts/fixtures/build.ts` — builds fixture repos per scenario (linear, branchy, dirty, conflict, crlf, renames, stash, detached, rebaseInProgress, submodule, playground…).
-- `test/git.test.ts`, `test/changes.test.ts` — git layer against real fixture repos. `test/controllers.test.ts` — controllers with a fake `Host`.
+- `test/git.test.ts`, `test/changes.test.ts` — git layer against real fixture repos. `test/controllers.test.ts` — controllers with a fake `Host`. `webview-ui/src/**/*.test.ts` — pure webview logic (e.g. `diff/chunks.test.ts`).
 - Fix a defect by first adding a failing test.
 
 ### Roadmap
-The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel). Next: phase 3 (diff viewer on CodeMirror 6 with per-chunk commit), then log, branches/remotes, merge editor, interactive rebase, annotate, multi-repo UI.
+The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel), phase 3 (CodeMirror diff viewer, per-chunk commit). Not done from phase 3: ignore-whitespace toggle, "open in native diff". Next: phase 4 (log), then branches/remotes, merge editor, interactive rebase, annotate, multi-repo UI.
