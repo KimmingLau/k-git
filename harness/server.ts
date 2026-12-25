@@ -159,6 +159,17 @@ const server = http.createServer(async (request, response) => {
   try {
     if (url.pathname === '/') {
       send(200, fs.readFileSync(path.join(projectRoot, 'harness', 'shell.html'), 'utf8'), contentTypes['.html']);
+    } else if (url.pathname === '/styles') {
+      send(200, fs.readFileSync(path.join(projectRoot, 'harness', 'styles.html'), 'utf8'), contentTypes['.html']);
+    } else if (url.pathname.startsWith('/ui/') || url.pathname.startsWith('/codicons/')) {
+      // 样张页面直接用源码里的设计变量、组件样式和图标字体
+      const [, folder, name] = url.pathname.split('/');
+      const baseDir = folder === 'ui'
+        ? path.join(projectRoot, 'webview-ui', 'src', 'shared', 'ui')
+        : path.join(projectRoot, 'webview-ui', 'node_modules', '@vscode', 'codicons', 'dist');
+      const filePath = path.join(baseDir, path.basename(name));
+      response.writeHead(200, { 'Content-Type': contentTypes[path.extname(filePath)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
+      fs.createReadStream(filePath).pipe(response);
     } else if (url.pathname === '/theme.css') {
       send(200, themeCss(url.searchParams.get('theme') === 'light' ? 'light' : 'dark'), contentTypes['.css']);
     } else if (url.pathname.startsWith('/view/')) {

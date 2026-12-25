@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>K-Git 风格样张</title>
+<link id="theme" rel="stylesheet" href="/theme.css?theme=dark" />
+<link rel="stylesheet" href="/codicons/codicon.css" />
+<link rel="stylesheet" href="/ui/tokens.css" />
+<link rel="stylesheet" href="/ui/components.css" />
+<style>
+  body { margin: 0; padding: 20px 24px 40px; background: var(--vscode-editor-background); }
+  .page-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .page-bar h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  .page-bar p { margin: 0; color: var(--kg-muted); }
+  .board { margin-bottom: 26px; }
+  .board > h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  .board > h2 small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--kg-muted); }
+  .board-body {
+    display: grid; grid-template-columns: 320px 1fr;
+    border: 1px solid var(--kg-border); border-radius: 10px; overflow: hidden;
+  }
+  .mock-sidebar { display: flex; flex-direction: column; border-right: 1px solid var(--kg-border); min-height: 0; }
+  .mock-sidebar .tree { padding-bottom: 6px; }
+  .commit-box { padding: 4px var(--kg-panel-pad) var(--kg-panel-pad); display: flex; flex-direction: column; gap: var(--kg-gap); }
+  .commit-box .line { display: flex; align-items: center; gap: var(--kg-gap); }
+  .divider { height: 1px; background: var(--kg-border); margin: 2px 0; }
+  .mock-log { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--vscode-panel-background, var(--kg-surface)); }
+  .log-bar { display: flex; align-items: center; gap: var(--kg-gap); padding: var(--kg-panel-pad); }
+  .log-bar .kg-input { width: 220px; }
+  .log-row .kg-label { flex: 1; }
+  .log-row .author { width: 90px; }
+  .log-row .when { width: 80px; text-align: right; }
+  .mock-log .kg-menu { position: absolute; left: 300px; top: 150px; }
+  .mock-log .kg-toast { position: absolute; right: 14px; bottom: 14px; }
+</style>
+</head>
+<body class="kg-root">
+  <div class="page-bar">
+    <h1>K-Git 风格样张</h1>
+    <p>三套候选风格，同一份内容。颜色都跟随编辑器主题。</p>
+    <span class="kg-spacer"></span>
+    <button class="kg-button" id="toggle-theme">切换深浅色</button>
+  </div>
+
+  <section class="board" data-style="a"><h2>A 圆润<small>6–10px 圆角，26px 行高，选中是带主题色的圆角块</small></h2><div class="board-body"></div></section>
+  <section class="board" data-style="b"><h2>B 胶囊<small>10–14px 圆角，30px 行高，按钮和勾选框是整颗胶囊，更松</small></h2><div class="board-body"></div></section>
+  <section class="board" data-style="c"><h2>C 紧致<small>4–7px 圆角，24px 行高，密度接近 IDEA，选中用中性色</small></h2><div class="board-body"></div></section>
+
+<script>
+  const theme = new URLSearchParams(location.search).get('theme') || 'dark';
+  document.getElementById('theme').href = `/theme.css?theme=${theme}`;
+  document.getElementById('toggle-theme').onclick = () => { location.search = `?theme=${theme === 'dark' ? 'light' : 'dark'}`; };
+
+  const icon = name => `<span class="codicon codicon-${name}"></span>`;
+  const check = state => `<span class="kg-check ${state ? `is-${state}` : ''}"></span>`;
+
+  function fileRow(depth, name, status, checked, extra = '') {
+    return `<div class="kg-row is-${status} ${extra}" style="--depth:${depth}">${check(checked)}${icon('file')}<span class="kg-label">${name}</span></div>`;
+  }
+
+  const sidebar = `
+    <div class="mock-sidebar">
+      <div class="kg-section-title">提交<span class="kg-spacer"></span>
+        <button class="kg-icon-button" title="刷新">${icon('refresh')}</button>
+        <button class="kg-icon-button" title="按目录分组">${icon('list-tree')}</button>
+      </div>
+      <div class="tree">
+        <div class="kg-row kg-group-row">${icon('chevron-down kg-twist')}${check('mixed')}<span class="kg-label">改动</span><span class="kg-desc">4 个文件</span></div>
+        <div class="kg-row" style="--depth:1">${icon('chevron-down kg-twist')}${check('mixed')}${icon('folder')}<span class="kg-label">src</span></div>
+        ${fileRow(2, 'app.ts', 'modified', 'checked', 'is-selected')}
+        ${fileRow(2, 'login.ts', 'modified', '')}
+        ${fileRow(1, 'README.md', 'deleted', '')}
+        ${fileRow(1, 'staged-new.ts', 'added', 'checked')}
+        <div class="kg-row kg-group-row">${icon('chevron-down kg-twist')}${check('')}<span class="kg-label">未跟踪的文件</span><span class="kg-desc">2 个文件</span></div>
+        ${fileRow(1, '说明 文档.md', 'added', '').replace('</span></div>', '</span><span class="kg-desc">docs</span></div>')}
+        ${fileRow(1, 'notes.txt', 'added', '')}
+      </div>
+      <div class="commit-box">
+        <textarea class="kg-input" rows="3" placeholder="提交说明">feat: 登录接口支持短信验证码</textarea>
+        <div class="line">
+          <label class="kg-toggle">${check('')}修改上次提交</label>
+          <span class="kg-spacer"></span>
+          <button class="kg-icon-button" title="历史提交说明">${icon('history')}</button>
+        </div>
+        <div class="line">
+          <button class="kg-button is-primary">提交</button>
+          <button class="kg-button">提交并推送…</button>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="kg-section-title">分支<span class="kg-spacer"></span>
+        <button class="kg-icon-button" title="搜索">${icon('search')}</button>
+        <button class="kg-icon-button" title="获取远程更新">${icon('repo-fetch')}</button>
+      </div>
+      <div class="tree">
+        <div class="kg-row">${icon('chevron-down kg-twist')}<span class="kg-label">本地</span></div>
+        <div class="kg-row" style="--depth:1">${icon('star-full')}<span class="kg-label is-strong">main</span><span class="kg-end"><span class="kg-count-up">↑2</span></span></div>
+        <div class="kg-row" style="--depth:1">${icon('git-branch')}<span class="kg-label">develop</span><span class="kg-end"><span class="kg-count-down">↓1</span></span></div>
+        <div class="kg-row" style="--depth:1">${icon('chevron-right kg-twist')}${icon('folder')}<span class="kg-label">feature</span></div>
+        <div class="kg-row">${icon('chevron-right kg-twist')}<span class="kg-label">远程</span></div>
+      </div>
+    </div>`;
+
+  // 提交图：两列，第 0 列是主线，第 1 列是分出去又合回来的分支
+  const X = [12, 28];
+  const lane = number => `var(--kg-lane-${number})`;
+  const commits = [
+    { column: 0, color: 1, head: true, chips: `<span class="kg-chip is-head" style="--lane:${lane(1)}">${icon('git-branch')}main</span>`, subject: 'feat: 登录接口支持短信验证码', author: 'kimming', when: '2 小时前' },
+    { column: 1, color: 2, chips: `<span class="kg-chip" style="--lane:${lane(2)}">${icon('git-branch')}develop</span><span class="kg-chip" style="--lane:${lane(2)}">${icon('cloud')}origin/develop</span>`, subject: 'chore: 开启调试开关', author: 'lihua', when: '昨天' },
+    { column: 0, color: 1, chips: `<span class="kg-chip is-tag">${icon('tag')}v1.0.0</span><span class="kg-chip" style="--lane:${lane(1)}">${icon('cloud')}origin/main</span>`, subject: "Merge branch 'feature/login'", author: 'kimming', when: '昨天' },
+    { column: 0, color: 1, selected: true, chips: '', subject: 'feat: 版本号升到 5', author: 'kimming', when: '3 天前' },
+    { column: 1, color: 3, chips: `<span class="kg-chip" style="--lane:${lane(3)}">${icon('git-branch')}feature/login</span>`, subject: 'feat: 登录成功后返回 true', author: 'zhangwei', when: '4 天前' },
+    { column: 1, color: 3, chips: '', subject: 'feat: 新增登录函数', author: 'zhangwei', when: '5 天前' },
+    { column: 0, color: 1, chips: '', subject: 'fix: 修正多行提交说明的解析', author: 'kimming', when: '上周' },
+    { column: 0, color: 1, chips: '', subject: 'feat: 版本号升到 3', author: 'kimming', when: '上周' },
+  ];
+  // 每一行里除了自己的圆点还要画哪些线：[类型, 颜色]
+  const segments = [
+    [['down0', 1]],
+    [['full0', 1], ['down1', 2]],
+    [['full0', 1], ['joinTop', 2], ['branchOut', 3]],
+    [['full0', 1], ['full1', 3]],
+    [['full0', 1], ['full1', 3]],
+    [['full0', 1], ['up1', 3], ['joinBottom', 3]],
+    [['full0', 1]],
+    [['full0', 1]],
+  ];
+
+  function graph(index, height) {
+    const middle = height / 2;
+    const shapes = segments[index].map(([kind, color]) => {
+      const stroke = `stroke="${lane(color)}"`;
+      switch (kind) {
+        case 'full0': return `<line x1="${X[0]}" y1="0" x2="${X[0]}" y2="${height}" ${stroke}/>`;
+        case 'down0': return `<line x1="${X[0]}" y1="${middle}" x2="${X[0]}" y2="${height}" ${stroke}/>`;
+        case 'full1': return `<line x1="${X[1]}" y1="0" x2="${X[1]}" y2="${height}" ${stroke}/>`;
+        case 'down1': return `<line x1="${X[1]}" y1="${middle}" x2="${X[1]}" y2="${height}" ${stroke}/>`;
+        case 'up1': return `<line x1="${X[1]}" y1="0" x2="${X[1]}" y2="${middle}" ${stroke}/>`;
+        case 'joinTop': return `<path d="M ${X[1]} 0 C ${X[1]} ${middle}, ${X[0]} 0, ${X[0]} ${middle}" ${stroke}/>`;
+        case 'branchOut': return `<path d="M ${X[0]} ${middle} C ${X[0]} ${height}, ${X[1]} ${middle}, ${X[1]} ${height}" ${stroke}/>`;
+        case 'joinBottom': return `<path d="M ${X[1]} ${middle} C ${X[1]} ${height}, ${X[0]} ${middle}, ${X[0]} ${height}" ${stroke}/>`;
+      }
+    }).join('');
+    const commit = commits[index];
+    const dot = commit.head
+      ? `<circle class="is-head" cx="${X[commit.column]}" cy="${middle}" r="6" style="fill:${lane(commit.color)}"/>`
+      : `<circle cx="${X[commit.column]}" cy="${middle}" r="4.5" stroke="${lane(commit.color)}"/>`;
+    return `<svg class="kg-graph" width="40" height="${height}">${shapes}${dot}</svg>`;
+  }
+
+  function log(height) {
+    const rows = commits.map((commit, index) => `
+      <div class="kg-row log-row ${commit.selected ? 'is-selected' : ''}">
+        ${graph(index, height)}${commit.chips}
+        <span class="kg-label ${commit.head ? 'is-strong' : ''}">${commit.subject}</span>
+        <span class="kg-desc author">${commit.author}</span><span class="kg-desc when">${commit.when}</span>
+      </div>`).join('');
+    return `
+      <div class="mock-log">
+        <div class="log-bar">
+          <input class="kg-input" placeholder="搜索提交说明或 hash" />
+          <button class="kg-button">${icon('git-branch')}分支：全部</button>
+          <button class="kg-button">${icon('account')}作者</button>
+          <button class="kg-button">${icon('calendar')}日期</button>
+        </div>
+        ${rows}
+        <div class="kg-menu">
+          <div class="kg-menu-item">${icon('copy')}复制提交号<span class="kg-shortcut kg-hash">80dde60</span></div>
+          <div class="kg-menu-separator"></div>
+          <div class="kg-menu-item is-active">${icon('git-pull-request')}Cherry-Pick 到当前分支</div>
+          <div class="kg-menu-item">${icon('git-compare')}与本地比较</div>
+          <div class="kg-menu-item">${icon('git-branch')}从这里新建分支…</div>
+          <div class="kg-menu-item">${icon('tag')}从这里新建 Tag…</div>
+          <div class="kg-menu-separator"></div>
+          <div class="kg-menu-item is-danger">${icon('discard')}把当前分支重置到这里…</div>
+        </div>
+        <div class="kg-toast">${icon('pass-filled')}已提交 2 个文件</div>
+      </div>`;
+  }
+
+  for (const board of document.querySelectorAll('.board')) {
+    const height = parseFloat(getComputedStyle(board).getPropertyValue('--kg-row-height'));
+    board.querySelector('.board-body').innerHTML = sidebar + log(height);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+/* K-Git 通用组件的样式。所有尺寸和颜色都来自 tokens.css。 */
+
+.kg-root {
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size, 13px);
+  color: var(--kg-fg);
+  background: var(--kg-surface);
+}
+.kg-root *, .kg-root *::before, .kg-root *::after { box-sizing: border-box; }
+
+/* ── 细圆角滚动条 ── */
+.kg-root ::-webkit-scrollbar { width: 10px; height: 10px; }
+.kg-root ::-webkit-scrollbar-thumb {
+  background: var(--vscode-scrollbarSlider-background);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+.kg-root ::-webkit-scrollbar-thumb:hover { background-color: var(--vscode-scrollbarSlider-hoverBackground); }
+
+/* ── 分区标题 ── */
+.kg-section-title {
+  display: flex; align-items: center; gap: var(--kg-gap);
+  height: 30px; padding: 0 calc(var(--kg-panel-pad) + 4px);
+  font-weight: 600;
+}
+.kg-section-title .kg-count { color: var(--kg-muted); font-weight: 400; }
+.kg-spacer { flex: 1; }
+
+/* ── 列表行（文件、分支、提交都用它）：悬停和选中是内缩的圆角块 ── */
+.kg-row {
+  display: flex; align-items: center; gap: var(--kg-gap);
+  height: var(--kg-row-height);
+  margin: 0 var(--kg-row-inset);
+  padding: 0 6px 0 calc(6px + var(--depth, 0) * 14px);
+  border-radius: var(--kg-row-radius);
+  cursor: pointer; user-select: none; white-space: nowrap;
+  transition: background var(--kg-ease);
+}
+.kg-row:hover { background: var(--kg-hover); }
+.kg-row.is-selected { background: var(--kg-selected); }
+.kg-row .codicon { font-size: 15px; color: var(--kg-muted); flex-shrink: 0; }
+.kg-row .kg-twist { font-size: 13px; width: 14px; }
+.kg-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.kg-label.is-strong { font-weight: 600; }
+.kg-desc { color: var(--kg-muted); font-size: 0.92em; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
+.kg-row .kg-end { margin-left: auto; display: flex; align-items: center; gap: var(--kg-gap); flex-shrink: 0; }
+.kg-group-row { font-weight: 600; }
+
+/* 文件状态：文件名跟着状态变色，右侧不再放单独的字母列 */
+.kg-row.is-modified .kg-label { color: var(--kg-modified); }
+.kg-row.is-added .kg-label { color: var(--kg-added); }
+.kg-row.is-deleted .kg-label { color: var(--kg-deleted); text-decoration: line-through; }
+.kg-row.is-conflict .kg-label { color: var(--kg-conflict); }
+.kg-count-up { color: var(--kg-added); font-size: 0.92em; }
+.kg-count-down { color: var(--kg-deleted); font-size: 0.92em; }
+
+/* ── 勾选框（三态） ── */
+.kg-check {
+  width: 16px; height: 16px; flex-shrink: 0;
+  display: inline-grid; place-items: center;
+  border: 1.5px solid color-mix(in srgb, var(--kg-fg) 38%, transparent);
+  border-radius: var(--kg-check-radius);
+  transition: background var(--kg-ease), border-color var(--kg-ease);
+}
+.kg-check.is-checked, .kg-check.is-mixed { background: var(--kg-accent); border-color: var(--kg-accent); }
+.kg-check.is-checked::after {
+  content: ''; width: 8px; height: 4px; margin-top: -2px;
+  border-left: 2px solid var(--kg-accent-fg); border-bottom: 2px solid var(--kg-accent-fg);
+  transform: rotate(-45deg);
+}
+.kg-check.is-mixed::after { content: ''; width: 8px; height: 2px; border-radius: 1px; background: var(--kg-accent-fg); }
+
+/* ── 标签（分支、tag）：颜色取自它所在的图线 ── */
+.kg-chip {
+  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;
+  height: 18px; padding: 0 7px;
+  border-radius: var(--kg-chip-radius);
+  font-size: 0.86em; line-height: 1;
+  color: color-mix(in srgb, var(--lane, var(--kg-fg)) 62%, var(--kg-fg));
+  background: color-mix(in srgb, var(--lane, var(--kg-fg)) 18%, transparent);
+}
+.kg-chip .codicon { font-size: 11px; color: inherit; }
+.kg-chip.is-head { color: var(--kg-accent-fg); background: var(--lane, var(--kg-accent)); font-weight: 600; }
+.kg-chip.is-tag { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kg-fg) 30%, transparent); color: var(--kg-muted); }
+
+/* ── 按钮 ── */
+.kg-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: var(--kg-control-height); padding: 0 14px;
+  border: 0; border-radius: var(--kg-button-radius);
+  font: inherit; cursor: pointer; white-space: nowrap;
+  color: var(--kg-fg); background: color-mix(in srgb, var(--kg-fg) 10%, transparent);
+  transition: background var(--kg-ease), filter var(--kg-ease);
+}
+.kg-button:hover { background: color-mix(in srgb, var(--kg-fg) 16%, transparent); }
+.kg-button.is-primary { color: var(--kg-accent-fg); background: var(--kg-accent); font-weight: 600; }
+.kg-button.is-primary:hover { filter: brightness(1.1); }
+.kg-button:disabled { opacity: 0.45; cursor: default; }
+.kg-button:focus-visible, .kg-icon-button:focus-visible, .kg-input:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder); outline-offset: 1px;
+}
+.kg-icon-button {
+  width: 24px; height: 24px; display: inline-grid; place-items: center; flex-shrink: 0;
+  border: 0; border-radius: var(--kg-row-radius); background: transparent; color: var(--kg-muted); cursor: pointer;
+  transition: background var(--kg-ease), color var(--kg-ease);
+}
+.kg-icon-button:hover { background: var(--kg-hover); color: var(--kg-fg); }
+
+/* ── 输入框 ── */
+.kg-input {
+  width: 100%; min-height: var(--kg-control-height); padding: 5px 10px;
+  border: 1px solid transparent; border-radius: var(--kg-control-radius);
+  font: inherit; color: var(--vscode-input-foreground); background: var(--kg-field);
+  transition: border-color var(--kg-ease);
+}
+.kg-input::placeholder { color: var(--vscode-input-placeholderForeground, var(--kg-muted)); }
+.kg-input:hover { border-color: var(--kg-border); }
+textarea.kg-input { resize: none; line-height: 1.5; display: block; }
+.kg-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--kg-muted); }
+
+/* ── 右键菜单、提示 ── */
+.kg-menu {
+  min-width: 220px; padding: 5px;
+  border: 1px solid var(--kg-border); border-radius: var(--kg-popup-radius);
+  background: var(--kg-raised); box-shadow: var(--kg-shadow);
+}
+.kg-menu-item {
+  display: flex; align-items: center; gap: 8px;
+  height: var(--kg-row-height); padding: 0 10px;
+  border-radius: max(3px, calc(var(--kg-popup-radius) - 5px));
+  cursor: pointer; white-space: nowrap;
+}
+.kg-menu-item .codicon { font-size: 15px; color: var(--kg-muted); }
+.kg-menu-item:hover, .kg-menu-item.is-active { background: var(--kg-accent); color: var(--kg-accent-fg); }
+.kg-menu-item:hover .codicon, .kg-menu-item.is-active .codicon,
+.kg-menu-item:hover .kg-shortcut, .kg-menu-item.is-active .kg-shortcut { color: inherit; }
+.kg-menu-item.is-danger:not(:hover) { color: var(--kg-deleted); }
+.kg-shortcut { margin-left: auto; padding-left: 20px; color: var(--kg-muted); font-size: 0.92em; }
+.kg-menu-separator { height: 1px; margin: 5px 8px; background: var(--kg-border); }
+
+.kg-toast {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
+  border: 1px solid var(--kg-border); border-radius: var(--kg-popup-radius);
+  background: var(--kg-raised); box-shadow: var(--kg-shadow);
+}
+.kg-toast .codicon { color: var(--kg-added); }
+
+/* ── 提交图 ── */
+.kg-graph { flex-shrink: 0; display: block; overflow: visible; }
+.kg-graph path, .kg-graph line { fill: none; stroke-width: var(--kg-graph-stroke); stroke-linecap: round; }
+.kg-graph circle { stroke-width: var(--kg-graph-stroke); fill: var(--kg-surface); }
+.kg-graph circle.is-head { stroke: var(--kg-surface); }
+.kg-hash { font-family: var(--vscode-editor-font-family); font-size: 0.88em; color: var(--kg-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-root * { transition: none !important; }
+}

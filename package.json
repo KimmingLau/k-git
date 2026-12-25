@@ -7,7 +7,10 @@
   "engines": {
     "vscode": "^1.85.0"
   },
-  "categories": ["SCM Providers", "Other"],
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/KimmingLau/k-git"
@@ -140,7 +143,14 @@
         },
         "git-plus.graphColors": {
           "type": "array",
-          "default": ["#6f9de8", "#e8a36f", "#6fe8a3", "#e86f9d", "#a36fe8", "#e8e86f"],
+          "default": [
+            "#6f9de8",
+            "#e8a36f",
+            "#6fe8a3",
+            "#e86f9d",
+            "#a36fe8",
+            "#e8e86f"
+          ],
           "description": "Colors for branch lanes in Git Log graph"
         }
       }
@@ -164,14 +174,11 @@
     "@types/vscode": "^1.85.0",
     "@typescript-eslint/eslint-plugin": "^6.0.0",
     "@typescript-eslint/parser": "^6.0.0",
+    "@vscode/vsce": "^2.22.0",
     "concurrently": "^8.0.0",
     "esbuild": "^0.20.0",
     "eslint": "^8.0.0",
     "typescript": "^5.3.0",
-    "@vscode/vsce": "^2.22.0",
     "vitest": "^2.1.9"
-  },
-  "dependencies": {
-    "simple-git": "^3.22.0"
   }
 }
