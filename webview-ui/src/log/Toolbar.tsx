@@ -86,8 +86,12 @@ export default function Toolbar() {
         {dateLabel ?? t('Date')}
       </Button>
       {filters.path && (
-        <Button icon="file" className="is-set" title={t('Showing history of {0}. Click to clear.', filters.path)} onClick={() => apply({ path: undefined })}>
+        <Button
+          icon="file" className="is-set" title={t('Showing history of {0}. Click to clear.', filters.path)}
+          onClick={() => apply({ path: undefined, lines: undefined })}
+        >
           {filters.path.slice(filters.path.lastIndexOf('/') + 1)}
+          {filters.lines && ` : ${filters.lines.start}–${filters.lines.end}`}
           <Icon name="close" />
         </Button>
       )}

@@ -289,4 +289,11 @@ export const zhCn: Record<string, string> = {
   'This message will be discarded': '这条说明会被丢弃',
   'Undo Commit…': '撤销提交…',
   '{0} commits dropped': '已删除 {0} 个提交',
+  // 标注、文件历史
+  'Annotate Previous Revision': '查看上一个版本的标注',
+  'Compare {0} with…': '把 {0} 和…比较',
+  'Not committed': '尚未提交',
+  'Show in Log': '在 Log 里查看',
+  'This file is not in a git repository': '这个文件不在 git 仓库里',
+  'current branch': '当前分支',
 };

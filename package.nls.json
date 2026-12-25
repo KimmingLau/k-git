@@ -10,5 +10,11 @@
   "command.push": "K-Git: Push…",
   "command.switchBranch": "K-Git: Switch Branch…",
   "config.updateMethod": "How Update Project and Update bring in remote commits: merge or rebase",
-  "config.protectedBranches": "Branches that K-Git never offers to force-push"
+  "config.protectedBranches": "Branches that K-Git never offers to force-push",
+  "command.annotate": "Annotate with Git Blame",
+  "command.fileHistory": "Show History",
+  "command.selectionHistory": "Show History for Selection",
+  "command.compareWithHead": "Compare with HEAD",
+  "command.compareWithBranch": "Compare with Branch or Tag…",
+  "command.rollbackFile": "Roll Back…"
 }

@@ -203,6 +203,21 @@ export interface LogFilters {
   since?: string;
   /** 只看改过这个文件或目录的 */
   path?: string;
+  /** 配合 path 使用：只看改过文件里这几行的（行号从 1 开始，两头都包含） */
+  lines?: { start: number; end: number };
+}
+
+/** 文件里一行代码的来历：最后是哪个提交改的 */
+export interface BlameLine {
+  /** 还没提交的行是 undefined */
+  hash?: string;
+  author: string;
+  /** 提交时间，Unix 秒 */
+  timestamp: number;
+  /** 提交说明的第一行 */
+  summary: string;
+  /** 这个提交之前的那个版本，以及文件当时的路径（文件可能改过名） */
+  previous?: { hash: string; path: string };
 }
 
 /** 每条 webview 消息都可以附带的信息：目标仓库和请求编号 */

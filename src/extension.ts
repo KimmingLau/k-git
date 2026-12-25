@@ -4,6 +4,8 @@ import { getBranches } from './git/branches';
 import { Repository, RepositoryManager, toRepoPath } from './git/RepositoryManager';
 import { getConflictedFiles } from './git/status';
 import { setLocale, t } from './i18n';
+import { Annotator } from './vscode/annotate';
+import { registerFileCommands } from './vscode/fileCommands';
 import { LOG_VIEW_ID, SIDEBAR_VIEW_ID, VscodeHost } from './vscode/VscodeHost';
 import { ControllerViewProvider } from './vscode/webviews';
 
@@ -51,6 +53,10 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidSaveTextDocument(document => app.diff.onFileSaved(document.uri.fsPath)),
     vscode.workspace.onDidOpenTextDocument(document => offerMergeEditor(document, repos)),
   );
+
+  // 标注（Annotate）以及文件右键菜单里的命令
+  const annotator = new Annotator(repos);
+  context.subscriptions.push(annotator, ...registerFileCommands(app, repos, annotator));
 
   // 状态栏上显示当前分支，点击可以切换
   const branchItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);

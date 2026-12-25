@@ -1,4 +1,6 @@
+import * as path from 'path';
 import * as branches from '../git/branches';
+import { COMPARE_PREFIX } from '../git/diffContent';
 import * as remote from '../git/remote';
 import { Repository } from '../git/RepositoryManager';
 import * as stash from '../git/stash';
@@ -27,6 +29,17 @@ export class RefActions {
       stash.getStashes(repository.git),
     ]);
     return { branches: branchList, tags, stashes, favorites: this.favorites(repository) };
+  }
+
+  /** 让用户选一个分支或 tag，然后显示某个文件在那个版本和工作区之间的差异 */
+  async compareFile(repository: Repository, filePath: string): Promise<void> {
+    const { git } = repository;
+    const [branchList, tagList] = await Promise.all([branches.getBranches(git), branches.getTags(git)]);
+    const ref = await this.app.host.pick(t('Compare {0} with…', path.basename(filePath)), [
+      ...branchList.map(branch => ({ id: branch.name, label: branch.name, description: branch.isHead ? t('current branch') : undefined })),
+      ...tagList.map(tag => ({ id: tag.name, label: tag.name, description: 'tag' })),
+    ]);
+    if (ref) await this.app.diff.show(repository, `${COMPARE_PREFIX}${ref}`, filePath, async () => undefined);
   }
 
   async branch(repository: Repository, action: BranchAction, name: string, isRemote: boolean): Promise<void> {

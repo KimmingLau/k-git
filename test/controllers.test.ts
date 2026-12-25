@@ -603,6 +603,30 @@ describe('MergeController', () => {
   });
 });
 
+describe('文件的历史和比较', () => {
+  it('看文件历史：Log 只列出改过这个文件的提交，并带上过滤条件', async () => {
+    const { app, last } = await setup('renames');
+    await app.log.showFileHistory('docs/new-name.md');
+    const loaded = last('log', 'loadCommits')!;
+    expect(loaded.filters).toEqual({ path: 'docs/new-name.md', lines: undefined });
+    expect(loaded.commits.map(commit => commit.subject)).toEqual(['refactor: rename, delete, add', 'init']);
+  });
+
+  it('看选中几行的历史', async () => {
+    const { app, last } = await setup('linear');
+    await app.log.showFileHistory('src/app.ts', { start: 1, end: 1 });
+    expect(last('log', 'loadCommits')?.commits).toHaveLength(4);
+  });
+
+  it('和某个分支比较：选好分支后打开这个文件的差异', async () => {
+    const { app, host, last } = await setup('branchy');
+    host.pickAnswer = 'develop';
+    await app.refs.compareFile(app.repos.active!, 'src/app.ts');
+    expect(host.pickItems.pop()).toContain('feature/login');
+    expect(last('diff', 'loadDiff')).toMatchObject({ path: 'src/app.ts', source: 'COMPARE:develop' });
+  });
+});
+
 describe('RebaseController', () => {
   /** 当前分支的提交说明标题，从新到旧 */
   const subjects = (repo: { git: (...args: string[]) => string }) => repo.git('log', '--format=%s').trim().split('\n');

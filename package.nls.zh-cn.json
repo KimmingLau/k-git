@@ -10,5 +10,11 @@
   "command.push": "K-Git: 推送…",
   "command.switchBranch": "K-Git: 切换分支…",
   "config.updateMethod": "更新项目和更新分支时如何并入远程提交：merge 或 rebase",
-  "config.protectedBranches": "K-Git 不会提供强制推送选项的分支"
+  "config.protectedBranches": "K-Git 不会提供强制推送选项的分支",
+  "command.annotate": "显示 / 隐藏标注（Git Blame）",
+  "command.fileHistory": "查看历史",
+  "command.selectionHistory": "查看选中部分的历史",
+  "command.compareWithHead": "与最近一次提交比较",
+  "command.compareWithBranch": "与分支或 Tag 比较…",
+  "command.rollbackFile": "回滚…"
 }

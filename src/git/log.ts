@@ -18,6 +18,10 @@ export interface LogOptions {
   since?: string;
   /** 只看改过这个文件或目录的提交 */
   path?: string;
+  /** path 是单个文件时，跟着重命名往前追 */
+  follow?: boolean;
+  /** 配合 path：只看改过文件里这几行的提交 */
+  lines?: { start: number; end: number };
   maxCount: number;
   /** 没指定分支时，是否显示所有分支和 tag */
   allBranches: boolean;
@@ -44,13 +48,20 @@ export async function getLog(git: GitRunner, options: LogOptions): Promise<{ com
     if (options.since) args.push(`--since=${options.since}`);
     if (options.branch) {
       args.push(options.branch);
-    } else if (options.allBranches) {
+    } else if (options.allBranches && !options.lines) {
+      // 按行追踪只能从一个起点（当前分支）开始，所以那种情况不加这些。
       // 不用 --all：它会把 stash 等内部引用也带进来
       args.push('--branches', '--remotes', '--tags', 'HEAD');
     }
   }
-  args.push('--');
-  if (options.path) args.push(options.path);
+  if (options.path && options.lines) {
+    // 按行追踪时不能再另外给路径，路径写在 -L 里；-s 让 git 不输出补丁内容
+    args.push(`-L${options.lines.start},${options.lines.end}:${options.path}`, '-s', '--');
+  } else {
+    if (options.path && options.follow) args.push('--follow');
+    args.push('--');
+    if (options.path) args.push(options.path);
+  }
 
   const commits = parseLog(await git.run(args), headHash);
   return { commits: commits.slice(0, options.maxCount), hasMore: commits.length > options.maxCount };

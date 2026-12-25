@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import * as branches from '../git/branches';
 import * as commit from '../git/commit';
 import { COMPARE_PREFIX } from '../git/diffContent';
@@ -33,6 +35,14 @@ export class LogController extends Controller {
     await this.refresh();
   }
 
+  /** 显示 Log 面板并只看改过某个文件（或文件里某几行）的提交 */
+  async showFileHistory(filePath: string, lines?: LogFilters['lines']): Promise<void> {
+    this.filters = { path: filePath, lines };
+    this.limit = 0;
+    await this.app.host.revealView('log');
+    await this.refresh();
+  }
+
   /** 显示 Log 面板，在详情里列出某个版本（提交、分支或 tag）和工作区之间有差异的文件 */
   async showComparison(repository: Repository, ref: string): Promise<void> {
     await this.app.host.revealView('log');
@@ -50,7 +60,13 @@ export class LogController extends Controller {
     this.send({ type: 'setLoading', loading: true });
     try {
       const [{ commits, hasMore }, branchList, userName] = await Promise.all([
-        getLog(repository.git, { ...this.filters, maxCount: this.limit, allBranches: host.setting('showAllBranches', true) }),
+        getLog(repository.git, {
+          ...this.filters,
+          // 看单个文件的历史时跟着重命名往前追；目录不行
+          follow: this.filters.path !== undefined && !isDirectory(path.join(repository.root, this.filters.path)),
+          maxCount: this.limit,
+          allBranches: host.setting('showAllBranches', true),
+        }),
         branches.getBranches(repository.git),
         getUserName(repository.git),
       ]);
@@ -67,7 +83,8 @@ export class LogController extends Controller {
     switch (message.type) {
       case 'getCommits':
         this.filters = {
-          branch: message.branch, author: message.author, search: message.search, since: message.since, path: message.path,
+          branch: message.branch, author: message.author, search: message.search, since: message.since,
+          path: message.path, lines: message.lines,
         };
         this.limit = 0;
         await this.refresh();
@@ -164,6 +181,15 @@ export class LogController extends Controller {
     const currentPosition = files.findIndex(file => file.path === this.currentFilePath);
     const next = files[currentPosition + (direction === 'next' ? 1 : -1)];
     if (next) await this.openDiff(repository, source, next.path);
+  }
+}
+
+function isDirectory(fullPath: string): boolean {
+  try {
+    return fs.statSync(fullPath).isDirectory();
+  } catch {
+    // 文件已经被删掉了也可以看历史
+    return false;
   }
 }
 

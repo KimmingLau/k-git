@@ -56,6 +56,36 @@
       {
         "command": "git-plus.switchBranch",
         "title": "%command.switchBranch%"
+      },
+      {
+        "command": "git-plus.annotate",
+        "title": "%command.annotate%",
+        "category": "K-Git"
+      },
+      {
+        "command": "git-plus.fileHistory",
+        "title": "%command.fileHistory%",
+        "category": "K-Git"
+      },
+      {
+        "command": "git-plus.selectionHistory",
+        "title": "%command.selectionHistory%",
+        "category": "K-Git"
+      },
+      {
+        "command": "git-plus.compareWithHead",
+        "title": "%command.compareWithHead%",
+        "category": "K-Git"
+      },
+      {
+        "command": "git-plus.compareWithBranch",
+        "title": "%command.compareWithBranch%",
+        "category": "K-Git"
+      },
+      {
+        "command": "git-plus.rollbackFile",
+        "title": "%command.rollbackFile%",
+        "category": "K-Git"
       }
     ],
     "viewsContainers": {
@@ -98,7 +128,70 @@
           "group": "navigation"
         }
       ],
-      "view/item/context": []
+      "view/item/context": [],
+      "git-plus.fileMenu": [
+        {
+          "command": "git-plus.annotate",
+          "group": "1_blame@1"
+        },
+        {
+          "command": "git-plus.fileHistory",
+          "group": "2_history@1"
+        },
+        {
+          "command": "git-plus.selectionHistory",
+          "group": "2_history@2",
+          "when": "editorTextFocus && editorHasSelection"
+        },
+        {
+          "command": "git-plus.compareWithHead",
+          "group": "3_compare@1",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "git-plus.compareWithBranch",
+          "group": "3_compare@2",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "git-plus.rollbackFile",
+          "group": "4_rollback@1",
+          "when": "resourceScheme == file"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "git-plus.fileMenu",
+          "group": "9_kgit",
+          "when": "resourceScheme == file || resourceScheme == k-git-revision"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "submenu": "git-plus.fileMenu",
+          "group": "9_kgit",
+          "when": "resourceScheme == file"
+        }
+      ],
+      "explorer/context": [
+        {
+          "submenu": "git-plus.fileMenu",
+          "group": "9_kgit",
+          "when": "!explorerResourceIsFolder"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "git-plus.annotate",
+          "group": "9_kgit@1",
+          "when": "resourceScheme == file || resourceScheme == k-git-revision"
+        },
+        {
+          "command": "git-plus.fileHistory",
+          "group": "9_kgit@2",
+          "when": "resourceScheme == file || resourceScheme == k-git-revision"
+        }
+      ]
     },
     "keybindings": [
       {
@@ -138,7 +231,13 @@
           "description": "%config.protectedBranches%"
         }
       }
-    }
+    },
+    "submenus": [
+      {
+        "id": "git-plus.fileMenu",
+        "label": "K-Git"
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run build",
