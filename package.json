@@ -155,7 +155,9 @@
     "watch:extension": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap --watch",
     "watch:webview": "cd webview-ui && npm run dev",
     "package": "vsce package",
-    "lint": "eslint src --ext ts"
+    "lint": "eslint src --ext ts",
+    "test": "vitest run",
+    "harness": "npm run build:webview && esbuild harness/server.ts --bundle --platform=node --outfile=dist/harness/server.js && node dist/harness/server.js"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
@@ -166,7 +168,8 @@
     "esbuild": "^0.20.0",
     "eslint": "^8.0.0",
     "typescript": "^5.3.0",
-    "@vscode/vsce": "^2.22.0"
+    "@vscode/vsce": "^2.22.0",
+    "vitest": "^2.1.9"
   },
   "dependencies": {
     "simple-git": "^3.22.0"

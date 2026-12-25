@@ -61,8 +61,7 @@ export default function App() {
           break;
       }
     });
-    postMessage({ type: 'getStatus' });
-    postMessage({ type: 'getBranches' });
+    postMessage({ type: 'ready' });
     return unsub;
   }, []);
 

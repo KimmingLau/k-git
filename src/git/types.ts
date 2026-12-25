@@ -18,6 +18,9 @@ export interface CommitNode {
   isHead: boolean;
 }
 
+/** 还没有计算图布局的提交 */
+export type RawCommit = Omit<CommitNode, 'lane' | 'laneColor' | 'mergeLines' | 'passThrough'>;
+
 export interface MergeLine {
   fromLane: number;
   toLane: number;
@@ -67,6 +70,8 @@ export interface BranchInfo {
 
 export interface StatusFile {
   path: string;
+  /** 重命名或复制时的原路径 */
+  oldPath?: string;
   staged: boolean;
   unstaged: boolean;
   conflict: boolean;
@@ -84,6 +89,14 @@ export interface MergeConflict {
   raw: string; // file on disk with conflict markers (<<<<<<< / ======= / >>>>>>>)
 }
 
+/** 每条 webview 消息都可以附带的信息：目标仓库和请求编号 */
+export interface MessageEnvelope {
+  /** 仓库标识（仓库根目录）；不传表示当前仓库 */
+  repo?: string;
+  /** 请求编号；扩展处理完后会回一条带相同编号的 requestDone */
+  requestId?: number;
+}
+
 // Messages from extension to webview
 export type ExtensionMessage =
   | { type: 'loadCommits'; commits: CommitNode[]; totalCount: number }
@@ -99,10 +112,12 @@ export type ExtensionMessage =
   | { type: 'loadDiff'; path: string; hash: string; raw: string; isStaged: boolean }
   | { type: 'setAllHunksSelected'; checked: boolean }
   | { type: 'fileHunkSelection'; path: string; selectedCount: number; totalCount: number }
-  | { type: 'loadLastCommitMessage'; message: string };
+  | { type: 'loadLastCommitMessage'; message: string }
+  | { type: 'requestDone'; requestId: number; success: boolean; message?: string };
 
 // Messages from webview to extension
 export type WebviewMessage =
+  | { type: 'ready' }
   | { type: 'getCommits'; branch?: string; author?: string; search?: string; maxCount?: number }
   | { type: 'getLogBranches' }
   | { type: 'getCommitDetail'; hash: string }
@@ -142,4 +157,5 @@ export type WebviewMessage =
   | { type: 'openAdjacentFileDiff'; direction: 'prev' | 'next' }
   | { type: 'getLastCommitMessage' }
   | { type: 'openAdjacentFileMerge'; direction: 'prev' | 'next' }
-  | { type: 'applyAndContinue'; path: string; content: string };
+  | { type: 'applyAndContinue'; path: string; content: string }
+  | { type: 'closeView' };

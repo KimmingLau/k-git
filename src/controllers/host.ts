@@ -1,0 +1,41 @@
+/** 插件的四个界面 */
+export type ViewName = 'sidebar' | 'log' | 'diff' | 'merge';
+
+export interface PickItem<T extends string> {
+  id: T;
+  label: string;
+  description?: string;
+}
+
+export interface InputOptions {
+  title: string;
+  prompt?: string;
+  placeholder?: string;
+  value?: string;
+}
+
+/**
+ * 控制器需要宿主环境提供的能力：弹提示、要输入、打开文件、显示界面。
+ * VSCode 里由 VscodeHost 实现；浏览器测试台里由测试台自己实现。
+ * 控制器只依赖这个接口，所以不启动 VSCode 也能跑。
+ */
+export interface Host {
+  info(message: string): void;
+  error(message: string): void;
+  /** 弹确认框，用户点了确认按钮返回 true */
+  confirm(message: string, confirmLabel: string): Promise<boolean>;
+  /** 让用户输入一行文字，取消返回 undefined */
+  input(options: InputOptions): Promise<string | undefined>;
+  /** 让用户从列表里选一项，取消返回 undefined */
+  pick<T extends string>(title: string, items: PickItem<T>[]): Promise<T | undefined>;
+  /** 执行耗时任务期间显示进度提示 */
+  withProgress<T>(title: string, task: () => Promise<T>): Promise<T>;
+  /** 在编辑器里打开文件，可定位到某一行（从 1 开始） */
+  openFile(absolutePath: string, line?: number): Promise<void>;
+  /** 读取插件设置项 */
+  setting<T>(key: string, fallback: T): T;
+  /** 把某个界面显示出来；diff 和 merge 界面可以带标题 */
+  revealView(view: ViewName, title?: string): Promise<void>;
+  /** 关闭 diff 或 merge 界面 */
+  closeView(view: ViewName): void;
+}

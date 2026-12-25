@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { postMessage } from '../shared/vscodeApi';
+import { postMessage, request } from '../shared/vscodeApi';
 import { useStore } from './App';
 import { StatusFile, ExtensionMessage } from '../shared/types';
 
@@ -53,17 +53,18 @@ export default function CommitSection() {
     });
   }, [files]);
 
-  const commit = () => {
-    if (!msg.trim() || staged.length === 0) return;
-    postMessage({ type: 'commit', message: msg.trim(), amend, signoff });
-    setMsg('');
-  };
+  // amend 可以只改提交说明，不要求有暂存的文件
+  const canCommit = msg.trim() !== '' && (staged.length > 0 || amend);
 
-  const commitAndPush = () => {
-    if (!msg.trim() || staged.length === 0) return;
-    postMessage({ type: 'commitAndPush', message: msg.trim(), amend, signoff });
-    setMsg('');
+  // 提交成功后才清空说明；失败时保留，避免用户重写
+  const submit = (type: 'commit' | 'commitAndPush') => {
+    if (!canCommit) return;
+    request({ type, message: msg.trim(), amend, signoff })
+      .then(() => { setMsg(''); setAmend(false); })
+      .catch(() => { /* 错误已由扩展侧提示 */ });
   };
+  const commit = () => submit('commit');
+  const commitAndPush = () => submit('commitAndPush');
 
   const handleFileToggle = useCallback((idx: number, file: StatusFile, shiftKey: boolean) => {
     const isNewStaged = file.index === 'A';
@@ -207,10 +208,10 @@ export default function CommitSection() {
                 <span>Sign-off</span>
               </label>
               <div style={{ flex: 1 }} />
-              <button className="btn-sec" disabled={!msg.trim() || staged.length === 0} onClick={commitAndPush}>
+              <button className="btn-sec" disabled={!canCommit} onClick={commitAndPush}>
                 Commit and Push…
               </button>
-              <button className="btn-pri" disabled={!msg.trim() || staged.length === 0} onClick={commit}>
+              <button className="btn-pri" disabled={!canCommit} onClick={commit}>
                 {amend ? 'Amend' : 'Commit'}
               </button>
             </div>

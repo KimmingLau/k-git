@@ -38,23 +38,16 @@ export default function BranchSection() {
         postMessage({ type: 'showCreateBranchInputFrom', from: b.name });
         break;
       }
-      case 'merge':
-        if (confirm(`合并 "${b.name}" 到当前分支？`))
-          postMessage({ type: 'merge', branch: b.name });
-        break;
-      case 'rebase':
-        if (confirm(`将当前分支 rebase 到 "${b.name}"？`))
-          postMessage({ type: 'rebase', branch: b.name });
-        break;
+      // 确认框由扩展侧弹出：webview 里的 confirm() 会被拦截
+      case 'merge': postMessage({ type: 'merge', branch: b.name }); break;
+      case 'rebase': postMessage({ type: 'rebase', branch: b.name }); break;
       case 'push': postMessage({ type: 'push', branch: b.name }); break;
       case 'pull': postMessage({ type: 'pull', branch: b.name }); break;
       case 'delete':
-        if (confirm(`删除分支 "${b.name}"？`))
-          postMessage({ type: 'deleteBranch', name: b.name, force: false });
+        postMessage({ type: 'deleteBranch', name: b.name, force: false, remote: b.isRemote });
         break;
       case 'delete-force':
-        if (confirm(`强制删除 "${b.name}"？不可撤销！`))
-          postMessage({ type: 'deleteBranch', name: b.name, force: true });
+        postMessage({ type: 'deleteBranch', name: b.name, force: true, remote: b.isRemote });
         break;
       case 'log':
         // 打开 Log 面板并过滤到该分支
@@ -149,7 +142,14 @@ function ContextMenu({ branch, currentBranch, x, y, onAction }: {
     if (rect.right > window.innerWidth)   el.style.left = `${x - rect.width}px`;
   }, [x, y]);
 
-  const items: Array<{ key: string; label: string; danger?: boolean } | '---'> = [
+  type MenuItem = { key: string; label: string; danger?: boolean } | '---';
+  // 推送、拉取、强制删除只对本地分支有意义
+  const localOnly: MenuItem[] = branch.isRemote ? [] : [
+    { key: 'push',        label: `Push "${branch.name}"` },
+    { key: 'pull',        label: `Pull "${branch.name}"` },
+    '---',
+  ];
+  const items: MenuItem[] = [
     { key: 'checkout',    label: `Checkout "${branch.name}"` },
     { key: 'new-branch',  label: `New Branch from "${branch.name}"` },
     '---',
@@ -158,11 +158,9 @@ function ContextMenu({ branch, currentBranch, x, y, onAction }: {
     { key: 'merge',       label: `Merge "${branch.name}" into "${currentBranch}"` },
     { key: 'rebase',      label: `Rebase "${currentBranch}" onto "${branch.name}"` },
     '---',
-    { key: 'push',        label: `Push "${branch.name}"` },
-    { key: 'pull',        label: `Pull "${branch.name}"` },
-    '---',
+    ...localOnly,
     { key: 'delete',       label: `Delete "${branch.name}"` },
-    { key: 'delete-force', label: `Force Delete "${branch.name}"` },
+    ...(branch.isRemote ? [] : [{ key: 'delete-force', label: `Force Delete "${branch.name}"` }]),
   ];
 
   return (

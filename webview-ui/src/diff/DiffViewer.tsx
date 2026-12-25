@@ -92,6 +92,9 @@ export default function DiffViewer({
     return <div className="diff-empty">No changes</div>;
   }
 
+  // 只有本地改动才能撤销和勾选；历史提交的 diff 是只读的
+  const isLocalChange = hash === 'STAGED' || hash === 'UNSTAGED';
+
   // Single-panel view for untracked (new) files — all lines are additions, no "before"
   if (hash === 'UNTRACKED') {
     return (
@@ -152,7 +155,7 @@ export default function DiffViewer({
                   {/* Center gutter: both line numbers + action buttons on first-of-chunk */}
                   <div className="col-gutter">
                     <span className="gutter-ln gutter-ln-old">{row.leftLineNum ?? ''}</span>
-                    {row.isFirstOfChunk && row.chunkIndex != null && (() => {
+                    {isLocalChange && row.isFirstOfChunk && row.chunkIndex != null && (() => {
                       const chunkKey = `${hunk.id}:${row.chunkIndex}`;
                       return (
                         <>

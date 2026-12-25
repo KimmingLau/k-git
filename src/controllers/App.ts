@@ -1,0 +1,21 @@
+import { RepositoryManager } from '../git/RepositoryManager';
+import { DiffController } from './DiffController';
+import { Host } from './host';
+import { LogController } from './LogController';
+import { MergeController } from './MergeController';
+import { SidebarController } from './SidebarController';
+
+/** 把四个界面的控制器组装在一起，让它们能互相调用 */
+export class App {
+  readonly sidebar = new SidebarController(this);
+  readonly log = new LogController(this);
+  readonly diff = new DiffController(this);
+  readonly merge = new MergeController(this);
+
+  constructor(readonly repos: RepositoryManager, readonly host: Host) {}
+
+  /** 仓库内容变了（提交、切分支等）之后，刷新提交面板和日志 */
+  async refreshAll(): Promise<void> {
+    await Promise.all([this.sidebar.refresh(), this.log.refresh()]);
+  }
+}

@@ -1,18 +1,21 @@
-import { CommitNode, MergeLine } from './types';
+import { CommitNode, RawCommit } from './types';
 
 /**
  * Graph lane assignment algorithm.
  * Assigns each commit a horizontal lane (column) for rendering the branch graph.
  */
 export class GraphLayout {
-  static assignLanes(commits: CommitNode[], colors: string[]): CommitNode[] {
-    if (commits.length === 0) return commits;
+  static assignLanes(commits: RawCommit[], colors: string[]): CommitNode[] {
+    // 每个提交在列表里的行号，用来快速判断某个父提交后面还会不会出现
+    const rowOfHash = new Map(commits.map((commit, row) => [commit.hash, row]));
 
     // Active lanes: each element is the hash of the commit "occupying" that lane
     // (the next expected commit for that branch line)
     const activeLanes: (string | null)[] = [];
 
-    const result: CommitNode[] = commits.map(commit => ({ ...commit, mergeLines: [], passThrough: [] }));
+    const result: CommitNode[] = commits.map(commit => ({
+      ...commit, lane: 0, laneColor: colors[0], mergeLines: [], passThrough: [],
+    }));
 
     for (let i = 0; i < result.length; i++) {
       const commit = result[i];
@@ -117,7 +120,7 @@ export class GraphLayout {
       // Keep a lane alive as long as its target hash will be processed in the future.
       for (let l = 0; l < activeLanes.length; l++) {
         if (activeLanes[l] !== null) {
-          const willProcess = commits.slice(i + 1).some(c => c.hash === activeLanes[l]);
+          const willProcess = (rowOfHash.get(activeLanes[l] as string) ?? -1) > i;
           if (!willProcess) {
             activeLanes[l] = null;
           }

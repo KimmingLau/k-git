@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>K-Git 测试台</title>
+<link id="theme" rel="stylesheet" href="/theme.css?theme=dark" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    grid-template: 32px 1fr 260px / 340px 1fr;
+    font: 13px var(--vscode-font-family);
+    color: var(--vscode-foreground);
+    background: var(--vscode-editor-background);
+  }
+  iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #toolbar {
+    grid-column: 1 / 3; display: flex; align-items: center; gap: 10px; padding: 0 10px;
+    background: var(--vscode-editorGroupHeader-tabsBackground); border-bottom: 1px solid var(--vscode-panel-border);
+  }
+  #toolbar select, #toolbar button {
+    font: inherit; color: inherit; background: var(--vscode-input-background);
+    border: 1px solid var(--vscode-input-border); border-radius: 4px; padding: 2px 8px;
+  }
+  #repo-path { color: var(--vscode-descriptionForeground); font-size: 12px; margin-left: auto; }
+  #sidebar { grid-row: 2 / 4; border-right: 1px solid var(--vscode-panel-border); }
+  #editor { display: flex; flex-direction: column; min-height: 0; }
+  #tabs { display: flex; height: 30px; background: var(--vscode-editorGroupHeader-tabsBackground); }
+  .tab { padding: 0 14px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; }
+  .tab.active { background: var(--vscode-tab-activeBackground); }
+  .tab .close { opacity: 0.6; }
+  #panes { flex: 1; min-height: 0; position: relative; }
+  #panes iframe { position: absolute; inset: 0; }
+  #panes iframe:not(.active) { visibility: hidden; }
+  #empty { padding: 40px; color: var(--vscode-descriptionForeground); }
+  #log { border-top: 1px solid var(--vscode-panel-border); }
+  #toasts { position: fixed; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 20; }
+  .toast {
+    max-width: 440px; padding: 8px 12px; border-radius: 6px; white-space: pre-wrap;
+    background: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-editorWidget-border);
+    box-shadow: 0 4px 14px var(--vscode-widget-shadow);
+  }
+  .toast.error { border-color: var(--vscode-errorForeground); }
+  #overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: none; align-items: flex-start; justify-content: center; z-index: 30; }
+  #overlay.open { display: flex; }
+  #dialog {
+    margin-top: 12vh; width: 460px; padding: 16px; border-radius: 8px;
+    background: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-editorWidget-border);
+    box-shadow: 0 8px 28px var(--vscode-widget-shadow);
+  }
+  #dialog h3 { margin: 0 0 10px; font-size: 13px; }
+  #dialog p { margin: 0 0 12px; color: var(--vscode-descriptionForeground); white-space: pre-wrap; }
+  #dialog input {
+    width: 100%; font: inherit; padding: 5px 8px; color: var(--vscode-input-foreground);
+    background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border); border-radius: 4px;
+  }
+  #dialog .pick-item { padding: 6px 8px; border-radius: 4px; cursor: pointer; }
+  #dialog .pick-item:hover { background: var(--vscode-list-hoverBackground); }
+  #dialog .pick-item small { color: var(--vscode-descriptionForeground); margin-left: 8px; }
+  #dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  #dialog button { font: inherit; padding: 4px 14px; border-radius: 4px; border: 0; cursor: pointer;
+    color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
+  #dialog button.primary { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+</style>
+</head>
+<body>
+  <div id="toolbar">
+    <strong>K-Git 测试台</strong>
+    <label>场景 <select id="scenario"></select></label>
+    <button id="reset">重建仓库</button>
+    <button id="toggle-theme">切换深浅色</button>
+    <span id="progress"></span>
+    <span id="repo-path"></span>
+  </div>
+  <div id="sidebar"></div>
+  <div id="editor">
+    <div id="tabs"></div>
+    <div id="panes"><div id="empty">在左侧点一个文件查看 diff</div></div>
+  </div>
+  <div id="log"></div>
+  <div id="toasts"></div>
+  <div id="overlay"><div id="dialog"></div></div>
+
+<script>
+  let theme = new URLSearchParams(location.search).get('theme') || 'dark';
+  const byId = id => document.getElementById(id);
+  const viewUrl = view => `/view/${view}?theme=${theme}`;
+
+  function mountFixed(view) {
+    byId(view).innerHTML = `<iframe id="frame-${view}" src="${viewUrl(view)}"></iframe>`;
+  }
+
+  // ── 编辑区的标签页（diff / merge），模仿 VSCode 打开和关闭面板 ──
+  const tabs = new Map();
+  function renderTabs(active) {
+    byId('tabs').innerHTML = '';
+    for (const [view, title] of tabs) {
+      const tab = document.createElement('div');
+      tab.className = 'tab' + (view === active ? ' active' : '');
+      tab.dataset.view = view;
+      tab.innerHTML = `<span></span><span class="close">×</span>`;
+      tab.firstChild.textContent = title;
+      tab.onclick = event => event.target.className === 'close' ? closeView(view) : revealView(view, title);
+      byId('tabs').appendChild(tab);
+    }
+    for (const frame of byId('panes').querySelectorAll('iframe')) {
+      frame.classList.toggle('active', frame.id === `frame-${active}`);
+    }
+    byId('empty').style.display = tabs.size ? 'none' : 'block';
+  }
+  function revealView(view, title) {
+    if (view === 'sidebar' || view === 'log') return;
+    if (!tabs.has(view)) {
+      const frame = document.createElement('iframe');
+      frame.id = `frame-${view}`;
+      frame.src = viewUrl(view);
+      byId('panes').appendChild(frame);
+    }
+    tabs.set(view, title || tabs.get(view) || view);
+    renderTabs(view);
+  }
+  function closeView(view) {
+    byId(`frame-${view}`)?.remove();
+    tabs.delete(view);
+    renderTabs([...tabs.keys()].pop());
+  }
+
+  // ── 提示和对话框 ──
+  function toast(level, message) {
+    const element = document.createElement('div');
+    element.className = `toast ${level}`;
+    element.textContent = message;
+    byId('toasts').appendChild(element);
+    setTimeout(() => element.remove(), level === 'error' ? 15000 : 5000);
+  }
+  function answer(dialogId, value) {
+    byId('overlay').classList.remove('open');
+    fetch('/answer', { method: 'POST', body: JSON.stringify({ dialogId, value }) });
+  }
+  function openDialog(event) {
+    const dialog = byId('dialog');
+    dialog.innerHTML = '';
+    const add = (tag, text, className) => {
+      const element = document.createElement(tag);
+      if (text) element.textContent = text;
+      if (className) element.className = className;
+      dialog.appendChild(element);
+      return element;
+    };
+    const buttons = () => add('div', '', 'buttons');
+    const button = (parent, text, className, onClick) => {
+      const element = document.createElement('button');
+      element.textContent = text;
+      element.className = className;
+      element.onclick = onClick;
+      parent.appendChild(element);
+    };
+    if (event.kind === 'confirm') {
+      add('h3', event.message);
+      const row = buttons();
+      button(row, '取消', 'cancel', () => answer(event.dialogId, false));
+      button(row, event.confirmLabel, 'primary', () => answer(event.dialogId, true));
+    } else if (event.kind === 'input') {
+      add('h3', event.title);
+      if (event.prompt) add('p', event.prompt);
+      const input = add('input');
+      input.placeholder = event.placeholder || '';
+      input.value = event.value || '';
+      input.onkeydown = keyEvent => {
+        if (keyEvent.key === 'Enter') answer(event.dialogId, input.value);
+        if (keyEvent.key === 'Escape') answer(event.dialogId, undefined);
+      };
+      const row = buttons();
+      button(row, '取消', 'cancel', () => answer(event.dialogId, undefined));
+      button(row, '确定', 'primary', () => answer(event.dialogId, input.value));
+      setTimeout(() => input.focus());
+    } else if (event.kind === 'pick') {
+      add('h3', event.title);
+      for (const item of event.items) {
+        const row = add('div', '', 'pick-item');
+        row.dataset.id = item.id;
+        row.innerHTML = '<span></span><small></small>';
+        row.children[0].textContent = item.label;
+        row.children[1].textContent = item.description || '';
+        row.onclick = () => answer(event.dialogId, item.id);
+      }
+      button(buttons(), '取消', 'cancel', () => answer(event.dialogId, undefined));
+    }
+    byId('overlay').classList.add('open');
+  }
+
+  new EventSource('/events?channel=shell').onmessage = message => {
+    const event = JSON.parse(message.data);
+    if (event.kind === 'toast') toast(event.level, event.message);
+    else if (event.kind === 'reveal') revealView(event.view, event.title);
+    else if (event.kind === 'close') closeView(event.view);
+    else if (event.kind === 'progress') byId('progress').textContent = event.running ? `⏳ ${event.title}` : '';
+    else openDialog(event);
+  };
+
+  // ── 工具栏 ──
+  async function loadInfo() {
+    const info = await (await fetch('/info')).json();
+    const select = byId('scenario');
+    if (!select.options.length) {
+      for (const name of info.scenarios) select.add(new Option(name, name));
+      select.value = info.repo.replace(/\\/g, '/').split('/').pop();
+    }
+    byId('repo-path').textContent = info.repo;
+  }
+  async function loadScenario() {
+    for (const view of [...tabs.keys()]) closeView(view);
+    await fetch(`/scenario?name=${byId('scenario').value}`, { method: 'POST' });
+    await loadInfo();
+  }
+  byId('scenario').onchange = loadScenario;
+  byId('reset').onclick = loadScenario;
+  byId('toggle-theme').onclick = () => {
+    location.search = `?theme=${theme === 'dark' ? 'light' : 'dark'}`;
+  };
+
+  byId('theme').href = `/theme.css?theme=${theme}`;
+  mountFixed('sidebar');
+  mountFixed('log');
+  loadInfo();
+</script>
+</body>
+</html>

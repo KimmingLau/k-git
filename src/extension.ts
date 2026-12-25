@@ -1,125 +1,109 @@
 import * as vscode from 'vscode';
-import { GitService } from './git/GitService';
-import { MergePanel } from './panels/MergePanel';
-import { SidebarProvider } from './providers/SidebarProvider';
-import { LogPanelProvider } from './providers/LogPanelProvider';
-import { DiffContentProvider } from './providers/DiffContentProvider';
+import { App } from './controllers/App';
+import { Repository, RepositoryManager, toRepoPath } from './git/RepositoryManager';
+import { getConflictedFiles } from './git/status';
+import { LOG_VIEW_ID, SIDEBAR_VIEW_ID, VscodeHost } from './vscode/VscodeHost';
+import { ControllerViewProvider } from './vscode/webviews';
 
-let gitService: GitService | null = null;
-let sidebarProvider: SidebarProvider | null = null;
-let logPanelProvider: LogPanelProvider | null = null;
+/** .git 目录里这些文件变了，说明提交、分支或暂存区有变化 */
+const GIT_STATE_FILE = /[\\/](HEAD|index|ORIG_HEAD|MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|packed-refs)$|[\\/]refs[\\/]|[\\/]rebase-(merge|apply)([\\/]|$)/;
 
 export async function activate(context: vscode.ExtensionContext) {
   console.log('K-Git: activating...');
 
-  gitService = await GitService.fromWorkspace();
-  if (!gitService) {
+  const repos = new RepositoryManager();
+  await repos.discover((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
+  if (!repos.active) {
     vscode.window.showWarningMessage('K-Git: No git repository found in workspace.');
     return;
   }
 
-  // ── DiffContentProvider ──────────────────────────────────────────────────
-  const diffProvider = new DiffContentProvider(gitService);
-  context.subscriptions.push(
-    vscode.workspace.registerTextDocumentContentProvider(DiffContentProvider.scheme, diffProvider)
-  );
+  const host = new VscodeHost(context.extensionUri);
+  const app = new App(repos, host);
+  host.bind(app);
 
-  // ── Primary Sidebar WebviewView ──────────────────────────────────────────
-  sidebarProvider = new SidebarProvider(context.extensionUri, gitService);
+  const viewOptions = { webviewOptions: { retainContextWhenHidden: true } };
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(
-      SidebarProvider.viewId,
-      sidebarProvider,
-      { webviewOptions: { retainContextWhenHidden: true } }
-    )
-  );
-
-  // ── Git Log 底部面板 ─────────────────────────────────────────────────────
-  logPanelProvider = new LogPanelProvider(context.extensionUri, gitService);
-  context.subscriptions.push(
+      SIDEBAR_VIEW_ID, new ControllerViewProvider(context.extensionUri, 'sidebar', app.sidebar), viewOptions),
     vscode.window.registerWebviewViewProvider(
-      LogPanelProvider.viewId,
-      logPanelProvider,
-      { webviewOptions: { retainContextWhenHidden: true } }
-    )
+      LOG_VIEW_ID, new ControllerViewProvider(context.extensionUri, 'log', app.log), viewOptions),
   );
 
-  // 监听 git 文件变化 → 刷新侧边栏
-  const watcher = vscode.workspace.createFileSystemWatcher('**/.git/{HEAD,refs/**,index}');
-  watcher.onDidChange(() => sidebarProvider?.refresh());
-  watcher.onDidCreate(() => sidebarProvider?.refresh());
-  context.subscriptions.push(watcher);
-
-  // ── Commands ─────────────────────────────────────────────────────────────
-
-  // Git Log：聚焦底部面板，可传分支
-  context.subscriptions.push(
-    vscode.commands.registerCommand('git-plus.showLog', (branch?: string) => {
-      if (!logPanelProvider) return;
-      logPanelProvider.focusAndLoad(branch);
-    })
-  );
+  for (const repository of repos.all) {
+    context.subscriptions.push(...watchRepository(repository, app));
+  }
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('git-plus.openCommit', () => {
-      // 聚焦侧边栏
-      vscode.commands.executeCommand(`${SidebarProvider.viewId}.focus`);
-    })
-  );
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand('git-plus.openMerge', async (filePath?: string) => {
-      if (!gitService) return;
-      const repoPath = vscode.workspace.workspaceFolders?.[0].uri.fsPath ?? '';
-      await MergePanel.createOrShow(context.extensionUri, gitService, repoPath, filePath);
-    })
-  );
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand('git-plus.refreshBranches', () => {
-      sidebarProvider?.refresh();
-    })
-  );
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand('git-plus.fetchAll', async () => {
-      if (!gitService) return;
-      try {
-        await vscode.window.withProgress(
-          { location: vscode.ProgressLocation.Notification, title: 'K-Git: Fetching…' },
-          () => gitService!.fetch(undefined, true)
-        );
-        sidebarProvider?.refresh();
-        vscode.window.showInformationMessage('K-Git: Fetch 完成');
-      } catch (err) {
-        vscode.window.showErrorMessage(`K-Git: ${err}`);
-      }
-    })
-  );
-
-  // 冲突文件检测
-  context.subscriptions.push(
-    vscode.workspace.onDidOpenTextDocument(async doc => {
-      if (!gitService || doc.uri.scheme !== 'file') return;
-      if (doc.getText().includes('<<<<<<< ')) {
-        const action = await vscode.window.showInformationMessage(
-          `K-Git: 检测到冲突 ${doc.fileName.split('/').pop()}`,
-          'Open Merge Editor'
-        );
-        if (action === 'Open Merge Editor') {
-          const repoPath = vscode.workspace.workspaceFolders?.[0].uri.fsPath ?? '';
-          const relPath = doc.uri.fsPath.replace(repoPath + '/', '');
-          vscode.commands.executeCommand('git-plus.openMerge', relPath);
-        }
-      }
-    })
+    vscode.commands.registerCommand('git-plus.showLog', (branch?: string) => app.log.showBranch(branch)),
+    vscode.commands.registerCommand('git-plus.openCommit', () => host.revealView('sidebar')),
+    vscode.commands.registerCommand('git-plus.openMerge', (filePath?: string) => {
+      if (repos.active) return app.merge.show(repos.active, filePath);
+    }),
+    vscode.commands.registerCommand('git-plus.refreshBranches', () => app.refreshAll()),
+    vscode.commands.registerCommand('git-plus.fetchAll', () => app.sidebar.receive({ type: 'fetch', all: true })),
+    vscode.workspace.onDidSaveTextDocument(document => app.diff.onFileSaved(document.uri.fsPath)),
+    vscode.workspace.onDidOpenTextDocument(document => offerMergeEditor(document, repos)),
   );
 
   console.log('K-Git: activated');
 }
 
 export function deactivate() {
-  gitService = null;
-  sidebarProvider = null;
-  logPanelProvider = null;
+  // 所有资源都登记在 context.subscriptions 里，由 VSCode 自动释放
+}
+
+/**
+ * 监听仓库里的文件变化并刷新界面。
+ * .git 里的状态文件变了刷新全部界面；工作区文件变了只刷新提交面板。
+ */
+function watchRepository(repository: Repository, app: App): vscode.Disposable[] {
+  const refreshAll = debounce(() => void app.refreshAll(), 300);
+  const refreshStatus = debounce(() => void app.sidebar.refresh(), 500);
+
+  const onChange = (uri: vscode.Uri) => {
+    const filePath = uri.fsPath;
+    if (filePath.endsWith('.lock')) return;
+    if (/[\\/]\.git[\\/]/.test(filePath) || filePath.startsWith(repository.gitDir)) {
+      if (GIT_STATE_FILE.test(filePath)) refreshAll();
+    } else if (!/[\\/]node_modules[\\/]/.test(filePath)) {
+      refreshStatus();
+    }
+  };
+
+  const watchedFolders = [repository.root];
+  // 子模块和 worktree 的 .git 目录不在仓库根目录下，要单独监听
+  if (!repository.gitDir.startsWith(repository.root)) watchedFolders.push(repository.gitDir);
+
+  return watchedFolders.map(folder => {
+    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), '**/*'));
+    watcher.onDidChange(onChange);
+    watcher.onDidCreate(onChange);
+    watcher.onDidDelete(onChange);
+    return watcher;
+  });
+}
+
+/** 打开的文件如果还有没解决的合并冲突，提示用合并编辑器打开 */
+async function offerMergeEditor(document: vscode.TextDocument, repos: RepositoryManager): Promise<void> {
+  if (document.uri.scheme !== 'file' || !document.getText().includes('<<<<<<< ')) return;
+  const repository = repos.findByFile(document.uri.fsPath);
+  if (!repository) return;
+  const relativePath = toRepoPath(repository, document.uri.fsPath);
+  if (!(await getConflictedFiles(repository.git)).includes(relativePath)) return;
+
+  const openLabel = 'Open Merge Editor';
+  const action = await vscode.window.showInformationMessage(`K-Git: 检测到冲突 ${relativePath}`, openLabel);
+  if (action === openLabel) {
+    await vscode.commands.executeCommand('git-plus.openMerge', relativePath);
+  }
+}
+
+/** 短时间内多次触发只执行最后一次 */
+function debounce(task: () => void, delayMs: number): () => void {
+  let timer: NodeJS.Timeout | undefined;
+  return () => {
+    clearTimeout(timer);
+    timer = setTimeout(task, delayMs);
+  };
 }

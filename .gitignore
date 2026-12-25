@@ -5,6 +5,9 @@ node_modules/
 dist/
 out/
 
+# 测试台生成的测试仓库
+.fixtures/
+
 # Packaged extension (local builds)
 *.vsix
 

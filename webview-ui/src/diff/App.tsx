@@ -93,6 +93,7 @@ export default function App() {
         });
       }
     });
+    postMessage({ type: 'ready' });
     return unsub;
   }, []);
 

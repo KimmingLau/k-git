@@ -11,10 +11,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         sidebar: resolve(__dirname, 'src/sidebar/index.html'),
-        main: resolve(__dirname, 'src/main/index.html'),
-        gitlog: resolve(__dirname, 'src/gitlog/index.html'),
-        commit: resolve(__dirname, 'src/commit/index.html'),
-        branches: resolve(__dirname, 'src/branches/index.html'),
+        log: resolve(__dirname, 'src/log/index.html'),
         merge: resolve(__dirname, 'src/merge/index.html'),
         diff: resolve(__dirname, 'src/diff/index.html'),
       },

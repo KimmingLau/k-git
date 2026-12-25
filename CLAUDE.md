@@ -18,58 +18,74 @@ npm run build:webview      # Webview only (Vite)
 npm run watch              # Watch both concurrently
 ```
 
-### Lint
+### Lint, type check, test
 ```bash
 npm run lint               # ESLint on src/
+npx tsc --noEmit -p .      # Type check extension (esbuild does not type check)
+cd webview-ui && npx tsc --noEmit   # Type check webview
+npm test                   # vitest: runs real git against temporary fixture repos (slow on Windows, ~3 min)
 ```
+
+### Browser harness (run the webviews without VSCode)
+```bash
+npm run harness            # builds webview + harness, serves http://localhost:5199/
+npm run harness -- conflict 5199   # pick a fixture scenario (see scripts/fixtures/build.ts)
+```
+The harness lays out the four webviews like VSCode (sidebar, editor tabs, bottom log panel), wires them to the real controllers and a real fixture repo under `.fixtures/`, and renders host dialogs/toasts as HTML. Use it for interactive verification (right-click, typing) and check results with `git` in `.fixtures/<scenario>`.
 
 ### Package
 ```bash
 npm run package            # Generate .vsix with vsce
 ```
 
-### Debug
-Launch via VSCode's debug launcher (F5). No automated test suite exists — verification is manual.
+### Debug in a real editor
+`cursor --extensionDevelopmentPath=<repo> <folder>` (or F5 in VSCode). Note: if Cursor is not already running this also restores the previous session's windows as Extension Development Hosts.
 
 ## Architecture
 
-The extension has two distinct layers that communicate via message passing:
+Three layers. Only the outermost one imports `vscode`.
 
-### Extension Host (Node.js)
-- **`src/extension.ts`** — Entry point. Initializes `GitService`, registers providers/panels, commands, and a `.git/` filesystem watcher for auto-refresh.
-- **`src/git/GitService.ts`** — All git operations via `simple-git`. Returns typed objects (`CommitNode`, `StatusFile`, `BranchInfo`, etc.).
-- **`src/git/GraphLayout.ts`** — Lane assignment algorithm for the commit graph visualization.
-- **`src/git/types.ts`** — Canonical type definitions shared between extension and webview.
-- **`src/providers/`** — `WebviewViewProvider` implementations (persistent panels): `SidebarProvider` (sidebar commit/branch UI) and `LogPanelProvider` (bottom panel log view). Also `DiffContentProvider` (custom `gitplus://` URI scheme serving file content at a given git ref).
-- **`src/panels/`** — `WebviewPanel` implementations (ephemeral windows): `MergePanel` (3-way merge editor) and `DiffPanel` (diff viewer with hunk staging).
-- **`src/utils/webviewHelper.ts`** — Loads built HTML, rewrites asset paths to webview URIs, injects CSP and nonces.
+### Git layer — `src/git/` (no vscode dependency)
+- **`GitRunner.ts`** — spawns `git` in a repo directory. `run`/`runBuffer`/`tryRun`; `write()` queues mutating commands so they never run concurrently.
+- **`RepositoryManager.ts`** — discovers repositories (workspace folders, their direct subfolders, submodules) and tracks the active one. A `Repository` is `{ id, root, gitDir, name, git }`.
+- **Domain modules** — plain functions taking a `GitRunner`: `status.ts`, `log.ts`, `branches.ts`, `commit.ts`, `remote.ts`, `merge.ts`. Parsers use NUL/control-character separated output (`-z`), never line-based porcelain.
+- **`GraphLayout.ts`** — lane assignment for the commit graph.
+- **`types.ts`** — the single source of types and IPC messages. `webview-ui/src/shared/types.ts` only re-exports it.
 
-### Webview (React + Vite)
-Seven separate React apps under `webview-ui/src/`, each with its own `index.html` entry point. Vite builds them into `dist/webview/<name>/`.
+### Controllers — `src/controllers/` (no vscode dependency)
+- **`host.ts`** — the `Host` interface: everything a controller needs from the environment (info/error, confirm, input, pick, progress, open file, settings, reveal/close view).
+- **`Controller.ts`** — base class. `connect(sink)` / `receive(message)` / `refresh()`. Errors are reported through `Host.error` and an `operationResult`; messages carrying `requestId` get a `requestDone` reply.
+- **`SidebarController`**, **`LogController`**, **`DiffController`**, **`MergeController`** — one per webview. **`App.ts`** wires them together.
+- Confirmation and input dialogs are always shown by the host (`host.confirm` / `host.input`). Never use `confirm()` / `prompt()` in a webview: VSCode blocks them.
+
+### VSCode glue — `src/extension.ts`, `src/vscode/`
+- **`VscodeHost.ts`** — implements `Host` with VSCode dialogs and manages the diff/merge `WebviewPanel`s.
+- **`webviews.ts`** — `connectWebview` and `ControllerViewProvider` (sidebar and bottom-panel views).
+- **`extension.ts`** — activation, commands, file watchers (`.git` state files → refresh everything; worktree files → refresh status).
+- **`src/utils/webviewHelper.ts`** — loads built HTML, rewrites asset paths, injects CSP and nonces.
+
+### Webview (React + Vite) — `webview-ui/src/`
+Four React apps, each with its own `index.html`, built into `dist/webview/src/<name>/`.
 
 | App dir | Purpose |
 |---|---|
-| `sidebar/` | Commit staging, branch management |
-| `gitlog/` (loaded by `main/`) | Log graph, commit history |
-| `commit/` | Commit message composition |
-| `branches/` | Branch listing and operations |
-| `merge/` | 3-way merge conflict resolution |
-| `diff/` | Diff viewer with hunk-level staging |
-| `shared/` | Types mirror (`types.ts`) and VSCode API bridge (`vscodeApi.ts`) |
+| `sidebar/` | Commit panel, branch list |
+| `log/` | Commit graph and history (bottom panel) |
+| `diff/` | Diff viewer with hunk-level actions |
+| `merge/` | 3-pane merge conflict resolution |
+| `shared/` | `types.ts` re-export and VSCode API bridge (`vscodeApi.ts`: `postMessage`, `request`, `onMessage`) |
 
-State is managed with **Zustand**. Large commit lists use **@tanstack/react-virtual** for virtualization.
+State is managed with **Zustand**. Large commit lists use **@tanstack/react-virtual**.
 
-### Extension ↔ Webview Communication
-All IPC is message-based. Types are defined in `src/git/types.ts` (extension side) and mirrored in `webview-ui/src/shared/types.ts`:
+### Extension ↔ Webview communication
+- `WebviewMessage` — webview → extension. `ExtensionMessage` — extension → webview. Both in `src/git/types.ts`.
+- Every webview posts `{ type: 'ready' }` on mount; the controller answers by calling `refresh()`. Do not push data to a webview before it is ready.
+- `request(msg)` in the webview resolves/rejects when the controller finishes handling that message.
 
-- `ExtensionMessage` — extension → webview (data responses, refresh triggers)
-- `WebviewMessage` — webview → extension (user actions, data requests)
+### Tests
+- `scripts/fixtures/build.ts` — builds fixture repos per scenario (linear, branchy, dirty, conflict, crlf, renames, stash, detached, rebaseInProgress, submodule, playground…).
+- `test/git.test.ts` — git layer against real fixture repos. `test/controllers.test.ts` — controllers with a fake `Host`.
+- Fix a defect by first adding a failing test.
 
-Webview sends via `vscodeApi.postMessage()` and listens via `vscodeApi.onMessage()`. Extension handlers are in each Provider/Panel's `_handleMessage()` method.
-
-### Key data flow
-1. User action in webview → `postMessage(WebviewMessage)`
-2. Provider/Panel receives → calls `GitService`
-3. `GitService` runs git CLI via `simple-git` → returns typed result
-4. Provider/Panel sends result back → `webview.postMessage(ExtensionMessage)`
-5. Webview updates Zustand store → React re-renders
+### Roadmap
+The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Phase 0 (foundation) is done; the webview UIs are still the pre-redesign ones.

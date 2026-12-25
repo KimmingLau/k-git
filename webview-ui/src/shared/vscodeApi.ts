@@ -1,4 +1,4 @@
-import { WebviewMessage, ExtensionMessage } from './types';
+import { WebviewMessage, ExtensionMessage, MessageEnvelope } from './types';
 
 interface VsCodeApi {
   postMessage(message: unknown): void;
@@ -17,8 +17,24 @@ function getVsCodeApi(): VsCodeApi | undefined {
   return vscodeApi;
 }
 
-export function postMessage(msg: WebviewMessage): void {
+export function postMessage(msg: WebviewMessage & MessageEnvelope): void {
   getVsCodeApi()?.postMessage(msg);
+}
+
+let nextRequestId = 1;
+
+/** 发一条消息并等扩展处理完：成功时 resolve，失败时 reject（带错误信息） */
+export function request(msg: WebviewMessage): Promise<void> {
+  const requestId = nextRequestId++;
+  return new Promise((resolve, reject) => {
+    const unsubscribe = onMessage(reply => {
+      if (reply.type !== 'requestDone' || reply.requestId !== requestId) return;
+      unsubscribe();
+      if (reply.success) resolve();
+      else reject(new Error(reply.message));
+    });
+    postMessage({ ...msg, requestId });
+  });
 }
 
 export function onMessage(handler: (msg: ExtensionMessage) => void): () => void {

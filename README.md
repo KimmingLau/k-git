@@ -40,7 +40,21 @@ npm run watch
 
 ## 测试与验证
 
-当前仓库未配置自动化单元测试脚本，可通过下列方式做检查与手动验证。
+### 自动化测试
+
+```bash
+npm test
+```
+
+用 vitest 对着临时生成的测试仓库真实执行 git 命令（Windows 上约需 3 分钟）。
+
+### 浏览器测试台
+
+```bash
+npm run harness
+```
+
+不启动 VS Code，直接在浏览器 `http://localhost:5199/` 里运行四个界面，背后是真实的控制器和 `.fixtures/` 下的测试仓库。可在页面顶部切换场景和深浅色。
 
 ### 静态检查
 
@@ -79,4 +93,6 @@ npm run package
 | `npm run build` | 构建扩展 + Webview |
 | `npm run watch` | 开发监听 |
 | `npm run lint` | ESLint 检查 |
+| `npm test` | 自动化测试 |
+| `npm run harness` | 浏览器测试台 |
 | `npm run package` | 打 `.vsix` 包 |

@@ -1,0 +1,240 @@
+import { execFileSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
+/** 一个测试用的 git 仓库，提供写文件、执行 git、提交的快捷方法 */
+export class FixtureRepo {
+  private commitCount = 0;
+
+  constructor(readonly root: string) {}
+
+  /** 执行 git 命令并返回输出；提交时间固定递增，保证每次生成的仓库一致 */
+  git(...args: string[]): string {
+    const date = `2026-01-01T00:${String(Math.floor(this.commitCount / 60)).padStart(2, '0')}:${String(this.commitCount % 60).padStart(2, '0')}Z`;
+    return execFileSync('git', args, {
+      cwd: this.root,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  }
+
+  /** 和 git() 一样，但命令失败不抛错（用来制造冲突状态） */
+  gitAllowFail(...args: string[]): void {
+    try {
+      this.git(...args);
+    } catch {
+      // 预期中的失败，例如 merge 产生冲突
+    }
+  }
+
+  write(relativePath: string, content: string): void {
+    const fullPath = path.join(this.root, relativePath);
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    fs.writeFileSync(fullPath, content);
+  }
+
+  read(relativePath: string): string {
+    return fs.readFileSync(path.join(this.root, relativePath), 'utf8');
+  }
+
+  remove(relativePath: string): void {
+    fs.rmSync(path.join(this.root, relativePath));
+  }
+
+  /** 把当前所有改动提交，返回提交 hash */
+  commit(message: string): string {
+    this.commitCount++;
+    this.git('add', '-A');
+    this.git('commit', '--allow-empty', '-m', message);
+    return this.git('rev-parse', 'HEAD').trim();
+  }
+}
+
+/** 在指定目录新建一个空仓库（目录已存在会先清空） */
+export function initRepo(root: string): FixtureRepo {
+  fs.rmSync(root, { recursive: true, force: true });
+  fs.mkdirSync(root, { recursive: true });
+  const repo = new FixtureRepo(root);
+  repo.git('init', '-b', 'main');
+  repo.git('config', 'user.name', 'Test User');
+  repo.git('config', 'user.email', 'test@example.com');
+  repo.git('config', 'core.autocrlf', 'false');
+  repo.git('config', 'commit.gpgsign', 'false');
+  return repo;
+}
+
+/** 在系统临时目录下新建一个用完即弃的目录 */
+export function makeTempDir(prefix = 'kgit-fixture-'): string {
+  return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+}
+
+/** 各种场景的测试仓库。每个函数接收一个目录，返回建好的仓库 */
+export const scenarios = {
+  /** 没有任何提交的新仓库 */
+  empty(root: string): FixtureRepo {
+    return initRepo(root);
+  },
+
+  /** 一条直线的 5 个提交，其中一个提交说明有多行 */
+  linear(root: string): FixtureRepo {
+    const repo = initRepo(root);
+    repo.write('README.md', '# demo\n');
+    repo.commit('init');
+    for (let index = 1; index <= 3; index++) {
+      repo.write('src/app.ts', `export const version = ${index};\n`);
+      repo.commit(`feat: version ${index}`);
+    }
+    repo.write('src/app.ts', 'export const version = 4;\n');
+    repo.commit('fix: multi line\n\nfirst body line\nsecond body line');
+    return repo;
+  },
+
+  /** 有分叉、合并、带斜杠的本地分支、tag，并配了一个远程仓库 origin */
+  branchy(root: string): FixtureRepo {
+    const repo = scenarios.linear(root);
+    repo.git('checkout', '-b', 'feature/login');
+    repo.write('src/login.ts', 'export function login() {}\n');
+    repo.commit('feat: login');
+    repo.write('src/login.ts', 'export function login() { return true; }\n');
+    repo.commit('feat: login returns true');
+    repo.git('checkout', 'main');
+    repo.write('src/app.ts', 'export const version = 5;\n');
+    repo.commit('feat: version 5');
+    repo.git('merge', '--no-ff', 'feature/login', '-m', "Merge branch 'feature/login'");
+    repo.git('tag', 'v1.0.0');
+    repo.git('checkout', '-b', 'develop');
+    repo.write('src/dev.ts', 'export const dev = true;\n');
+    repo.commit('chore: dev flag');
+    repo.git('checkout', 'main');
+
+    const remoteRoot = `${root}-origin.git`;
+    fs.rmSync(remoteRoot, { recursive: true, force: true });
+    execFileSync('git', ['init', '--bare', '-b', 'main', remoteRoot], { stdio: 'ignore' });
+    repo.git('remote', 'add', 'origin', remoteRoot);
+    repo.git('push', '-u', 'origin', 'main', 'develop', 'feature/login', '--tags');
+    // 本地 main 比远程多一个提交，用来测 ahead 计数
+    repo.write('src/app.ts', 'export const version = 6;\n');
+    repo.commit('feat: version 6 (not pushed)');
+    return repo;
+  },
+
+  /** 手工试用的仓库：有分支、合并、远程，工作区里还有各种没提交的改动 */
+  playground(root: string): FixtureRepo {
+    const repo = scenarios.branchy(root);
+    repo.write('src/app.ts', 'export const version = 7;\nexport const name = "playground";\n');
+    repo.write('src/login.ts', 'export function login(user: string) {\n  return user.length > 0;\n}\n');
+    repo.write('docs/说明 文档.md', '# 说明\n\n未跟踪的中文文件\n');
+    repo.write('notes.txt', 'untracked note\n');
+    repo.remove('README.md');
+    repo.write('staged-new.ts', 'export const staged = true;\n');
+    repo.git('add', 'staged-new.ts');
+    return repo;
+  },
+
+  /** 含重命名、新增、删除的提交 */
+  renames(root: string): FixtureRepo {
+    const repo = initRepo(root);
+    repo.write('docs/old-name.md', 'line 1\nline 2\nline 3\nline 4\nline 5\n');
+    repo.write('to-delete.txt', 'bye\n');
+    repo.commit('init');
+    repo.git('mv', 'docs/old-name.md', 'docs/new-name.md');
+    repo.remove('to-delete.txt');
+    repo.write('added.txt', 'hello\n');
+    repo.commit('refactor: rename, delete, add');
+    return repo;
+  },
+
+  /** 工作区里有各种状态的改动：中文名、带空格的路径、已暂存的重命名、未跟踪文件 */
+  dirty(root: string): FixtureRepo {
+    const repo = initRepo(root);
+    repo.write('src/main.ts', 'const a = 1;\nconst b = 2;\nconst c = 3;\n');
+    repo.write('docs/说明 文档.md', '第一行\n');
+    repo.write('will rename.txt', 'rename me\nline 2\nline 3\n');
+    repo.write('will-delete.txt', 'delete me\n');
+    repo.commit('init');
+    repo.write('src/main.ts', 'const a = 1;\nconst b = 20;\nconst c = 3;\nconst d = 4;\n');
+    repo.write('docs/说明 文档.md', '第一行\n第二行\n');
+    repo.git('mv', 'will rename.txt', 'was renamed.txt');
+    repo.remove('will-delete.txt');
+    repo.write('new dir/新文件.txt', 'untracked\n');
+    repo.write('staged-new.txt', 'staged\n');
+    repo.git('add', 'staged-new.txt');
+    return repo;
+  },
+
+  /** 文件用 CRLF 换行 */
+  crlf(root: string): FixtureRepo {
+    const repo = initRepo(root);
+    repo.write('windows.txt', 'line 1\r\nline 2\r\nline 3\r\n');
+    repo.commit('init crlf');
+    repo.write('windows.txt', 'line 1\r\nline two\r\nline 3\r\n');
+    return repo;
+  },
+
+  /** 合并进行到一半，有两个冲突文件 */
+  conflict(root: string): FixtureRepo {
+    const repo = initRepo(root);
+    repo.write('a.txt', 'one\ntwo\nthree\n\nfour\nfive\nsix\n');
+    repo.write('b.txt', 'alpha\r\nbeta\r\ngamma\r\n');
+    repo.commit('init');
+    repo.git('checkout', '-b', 'feature/theirs');
+    repo.write('a.txt', 'one\nTWO theirs\nthree\n\nfour\nFIVE theirs\nsix\n');
+    repo.write('b.txt', 'alpha\r\nBETA theirs\r\ngamma\r\n');
+    repo.commit('theirs change');
+    repo.git('checkout', 'main');
+    repo.write('a.txt', 'one\nTWO ours\nthree\n\nfour\nFIVE ours\nsix\n');
+    repo.write('b.txt', 'alpha\r\nBETA ours\r\ngamma\r\n');
+    repo.commit('ours change');
+    repo.gitAllowFail('merge', 'feature/theirs');
+    return repo;
+  },
+
+  /** 有两条 stash 记录 */
+  stash(root: string): FixtureRepo {
+    const repo = scenarios.linear(root);
+    repo.write('src/app.ts', 'export const version = 100;\n');
+    repo.git('stash', 'push', '-m', 'first stash');
+    repo.write('README.md', '# demo stashed\n');
+    repo.git('stash', 'push', '-m', 'second stash');
+    return repo;
+  },
+
+  /** HEAD 没有指向任何分支 */
+  detached(root: string): FixtureRepo {
+    const repo = scenarios.linear(root);
+    repo.git('checkout', '--detach', 'HEAD~2');
+    return repo;
+  },
+
+  /** rebase 进行到一半，停在冲突上 */
+  rebaseInProgress(root: string): FixtureRepo {
+    const repo = initRepo(root);
+    repo.write('a.txt', 'base\n');
+    repo.commit('init');
+    repo.git('checkout', '-b', 'topic');
+    repo.write('a.txt', 'topic\n');
+    repo.commit('topic change');
+    repo.git('checkout', 'main');
+    repo.write('a.txt', 'main\n');
+    repo.commit('main change');
+    repo.git('checkout', 'topic');
+    repo.gitAllowFail('rebase', 'main');
+    return repo;
+  },
+
+  /** 主仓库里带一个子模块 libs/child */
+  submodule(root: string): FixtureRepo {
+    const childRoot = `${root}-child`;
+    const child = initRepo(childRoot);
+    child.write('child.txt', 'child\n');
+    child.commit('child init');
+    const repo = scenarios.linear(root);
+    repo.git('-c', 'protocol.file.allow=always', 'submodule', 'add', childRoot, 'libs/child');
+    repo.commit('add submodule');
+    return repo;
+  },
+};
+
+export type ScenarioName = keyof typeof scenarios;

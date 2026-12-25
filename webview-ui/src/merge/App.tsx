@@ -71,20 +71,18 @@ function parseConflicts(raw: string): { chunks: Chunk[]; oursLabel: string; thei
 
 function buildResult(chunks: Chunk[], resolutions: SideResolution[], editedResults: (string | null)[]): string {
   let ci = 0;
-  const parts: string[] = [];
+  // 按行收集再拼接，这样文件里原有的空行不会丢
+  const lines: string[] = [];
   for (const chunk of chunks) {
-    if (chunk.type === 'common') { parts.push(chunk.lines.join('\n')); }
+    if (chunk.type === 'common') { lines.push(...chunk.lines); }
     else {
       const edited = editedResults[ci];
-      if (edited !== null) { parts.push(edited); }
-      else {
-        const lines = getResultLines(chunk, resolutions[ci]);
-        if (lines.length > 0) parts.push(lines.join('\n'));
-      }
+      if (edited === null) { lines.push(...getResultLines(chunk, resolutions[ci])); }
+      else if (edited !== '') { lines.push(...edited.split('\n')); }
       ci++;
     }
   }
-  return parts.filter(p => p.length > 0).join('\n');
+  return lines.join('\n');
 }
 
 // ─── Visual constants ─────────────────────────────────────────────────────────
@@ -186,7 +184,7 @@ export default function App() {
   const isScrollSyncing = useRef(false);
 
   useEffect(() => {
-    return onMessage((msg: ExtensionMessage) => {
+    const unsubscribe = onMessage((msg: ExtensionMessage) => {
       if (msg.type === 'loadMergeConflict') {
         setConflict(msg.conflict);
         const { chunks: parsed, oursLabel: ol, theirsLabel: tl } = parseConflicts(msg.conflict.raw);
@@ -203,6 +201,8 @@ export default function App() {
         setTimeout(() => setToast(''), 3000);
       }
     });
+    postMessage({ type: 'ready' });
+    return unsubscribe;
   }, []);
 
   const conflictIndexMap = useMemo(() => {
@@ -611,7 +611,7 @@ export default function App() {
             title={unresolvedCount > 0 ? `${unresolvedCount} conflict(s) still unresolved` : 'Save and mark as resolved'}>
             Apply
           </button>
-          <button className="secondary" onClick={() => setConflict(null)}>Cancel</button>
+          <button className="secondary" onClick={() => postMessage({ type: 'closeView' })}>Cancel</button>
         </div>
         <button className="secondary" onClick={() => acceptAll('right')}>Accept Right</button>
       </div>

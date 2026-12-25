@@ -5,7 +5,7 @@ import * as fs from 'fs';
 export function getWebviewContent(
   webview: vscode.Webview,
   extensionUri: vscode.Uri,
-  appName: string // 'gitlog' | 'commit' | 'branches' | 'merge'
+  appName: string // 'sidebar' | 'log' | 'diff' | 'merge'
 ): string {
   const webviewDistRoot = vscode.Uri.joinPath(extensionUri, 'dist', 'webview');
   const htmlPath = path.join(webviewDistRoot.fsPath, 'src', appName, 'index.html');
