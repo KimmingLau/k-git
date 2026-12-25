@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as branches from '../git/branches';
 import * as changes from '../git/changes';
 import * as commit from '../git/commit';
+import { getConflictLabels, getMergeMessage } from '../git/merge';
 import * as operation from '../git/operation';
 import { Repository } from '../git/RepositoryManager';
 import { ChangeEntry, ChunkSelection, OperationKind, WebviewMessage } from '../git/types';
@@ -57,7 +58,12 @@ export class SidebarController extends Controller {
       .map(change => ({ ...change, included: stateOf(change.path) }))
       .sort((left, right) => groupOrder(left.kind) - groupOrder(right.kind));
     this.currentOperation = operation.getOperation(repository);
-    this.send({ type: 'loadChanges', changes: this.entries, operation: this.currentOperation, branch });
+    // 有冲突文件时带上两边的名字，右键菜单里"接受某一边"要显示
+    const conflictLabels = this.entries.some(entry => entry.kind === 'conflict')
+      ? await getConflictLabels(repository.git)
+      : undefined;
+    const mergeMessage = this.currentOperation === 'merge' ? await getMergeMessage(repository.gitDir) : undefined;
+    this.send({ type: 'loadChanges', changes: this.entries, operation: this.currentOperation, branch, conflictLabels, mergeMessage });
     this.send({ type: 'loadRefs', ...refs });
   }
 
@@ -117,6 +123,9 @@ export class SidebarController extends Controller {
         break;
       case 'openMergeForFile':
         await this.openEntry(repository, message.path);
+        return;
+      case 'resolveConflicts':
+        await this.app.merge.resolveWithSide(repository, message.paths, message.side);
         return;
 
       // ── 分支、tag、stash、远程 ───────────────────────────
@@ -200,7 +209,7 @@ export class SidebarController extends Controller {
     }
   }
 
-  private async runOperationAction(repository: Repository, action: 'continue' | 'abort' | 'skip'): Promise<void> {
+  async runOperationAction(repository: Repository, action: 'continue' | 'abort' | 'skip'): Promise<void> {
     const current = operation.getOperation(repository);
     if (!current) return;
     const { git } = repository;

@@ -74,7 +74,7 @@ Four React apps, each with its own `index.html`, built into `dist/webview/src/<n
 | `sidebar/` | Commit panel, branch list |
 | `log/` | Commit graph and history (bottom panel) |
 | `diff/` | Diff viewer with hunk-level actions |
-| `merge/` | 3-pane merge conflict resolution |
+| `merge/` | 3-pane merge editor (yours, result, theirs) |
 | `shared/` | `types.ts` re-export, VSCode API bridge (`vscodeApi.ts`: `postMessage`, `request`, `onMessage`, `getState`/`setState`), `i18n.ts`, and the design system in `ui/` |
 
 State is managed with **Zustand**. Large commit lists use **@tanstack/react-virtual**.
@@ -82,7 +82,7 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 ### Design system — `webview-ui/src/shared/ui/`
 - `tokens.css` — design variables (`--kg-*`), all colors derived from `--vscode-*` theme variables. Shape language is "capsule": large radii, pill buttons, round checkboxes, inset rounded row selection.
 - `components.css` + `index.tsx` — `Icon` (codicons), `Button`, `IconButton`, `Checkbox` (tri-state), `Chip`, `useContextMenu`, `useDragResize`. New UI must use these and the `kg-*` classes; do not hand-roll menus, buttons or hard-coded colors.
-- `sidebar/`, `diff/` and `log/` are on the design system. `merge/` still uses its old styles until its phase.
+- All four apps are on the design system.
 
 ### Git Log — `webview-ui/src/log/`
 - `getLog` returns `{ commits, hasMore }` with structured refs (`RefLabel`) and Unix timestamps; filters are `LogFilters` (branch, author, search text or hash, since, path).
@@ -96,6 +96,13 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - Local changes are editable; edits are debounced and written back with `writeFile` (line endings of the file on disk are kept).
 - Per-chunk commit: `chunks.ts` gives each chunk a content-based key and computes the "only checked chunks applied" file content. The webview sends it with `setChunkSelection`; `SidebarController` stores it and `commitChanges` stages that content via `hash-object` + `update-index --cacheinfo`. If the file changed on disk after the selection was made, the commit is refused with an explanation.
 
+### Merge editor — `webview-ui/src/merge/` (CodeMirror 6)
+- The controller sends the three versions from the index stages (`MergeConflict`: base / ours / theirs, LF-normalized, plus the two side labels). `src/git/merge.ts` reads them; `saveMergeResult` writes the result back keeping CRLF if "ours" used it.
+- `merge3.ts` (pure, tested in `merge3.test.ts`) does the three-way comparison in the webview: lines keep their own line break, each side is diffed against base, and overlapping or touching changes become one region of kind `ours` / `theirs` / `both` / `conflict`. `initialResult` is base plus every non-conflicting change; conflicts start as the base text.
+- `editor.ts` builds three editors. The middle one is editable and tracks every region's character range and per-side state (`pending` / `applied` / `ignored`) in a `StateField`; undo restores both text and state (`invertedEffects`). Side panes show accept / ignore buttons for conflicts. Accepting the second side appends it after the first. A conflict counts as resolved once one side is applied or both are ignored. Scrolling is synchronized by mapping lines through the regions.
+- Files that cannot be merged line by line (one side deleted the file, binary, not UTF-8) never open the editor: `MergeController` asks which version to keep (`host.pick`) and calls `merge.acceptSide`. The same function backs "Accept Yours / Accept Theirs" in the commit panel's conflict menu (`resolveConflicts` message).
+- After the last conflict is resolved: during a merge the user is told to commit (the commit box is prefilled with git's merge message); during rebase / cherry-pick / revert they are asked whether to continue.
+
 ### i18n
 - Source strings are English: `t('Merged {0}', name)` from `src/i18n.ts` (webview: `shared/i18n.ts`). Chinese lives in `src/i18n.zh-cn.ts`, keyed by the English text.
 - `npm test` fails if a `t('...')` string has no Chinese entry or the table has unused entries.
@@ -108,9 +115,9 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - `request(msg)` in the webview resolves/rejects when the controller finishes handling that message.
 
 ### Tests
-- `scripts/fixtures/build.ts` — builds fixture repos per scenario (linear, branchy, dirty, conflict, crlf, renames, stash, detached, rebaseInProgress, submodule, playground…).
-- `test/git.test.ts`, `test/changes.test.ts` — git layer against real fixture repos. `test/controllers.test.ts` — controllers with a fake `Host`. `webview-ui/src/**/*.test.ts` — pure webview logic (e.g. `diff/chunks.test.ts`).
+- `scripts/fixtures/build.ts` — builds fixture repos per scenario (linear, branchy, dirty, conflict, mergeMixed, mergeLong, deleteConflict, encodingConflict, crlf, renames, stash, detached, rebaseInProgress, submodule, playground…).
+- `test/git.test.ts`, `test/changes.test.ts` — git layer against real fixture repos. `test/controllers.test.ts` — controllers with a fake `Host`. `webview-ui/src/**/*.test.ts` — pure webview logic (e.g. `diff/chunks.test.ts`, `merge/merge3.test.ts`).
 - Fix a defect by first adding a failing test.
 
 ### Roadmap
-The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel), phase 3 (CodeMirror diff viewer, per-chunk commit). phase 4 (log), phase 5 (branch tree with search and favorites, push / pull / update project / fetch, stash, tags, status-bar branch switcher). Not done yet: ignore-whitespace toggle and "open in native diff" (phase 3); branch tree inside the log panel; a rich push dialog (currently a pick list showing target, commit count and the first commit subjects); cancelling long operations. Not yet verified in a real editor: phases 2–5 (only in the browser harness). Next: phase 6 (merge editor), then interactive rebase, annotate / file history, multi-repo UI.
+The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel), phase 3 (CodeMirror diff viewer, per-chunk commit). phase 4 (log), phase 5 (branch tree with search and favorites, push / pull / update project / fetch, stash, tags, status-bar branch switcher), phase 6 (three-pane merge editor, accept yours / theirs per file). Not done yet: ignore-whitespace toggle and "open in native diff" (phase 3); branch tree inside the log panel; a rich push dialog (currently a pick list showing target, commit count and the first commit subjects); cancelling long operations; in the merge editor: word-level highlighting inside conflicts, connector shapes between panes, and a switch for auto-applying non-conflicting changes (always on now). Phases 2–6 were checked in Cursor with left clicks only; right-click menus, typing and the Chinese UI were checked only in the browser harness. Next: phase 7 (interactive rebase and commit editing), then annotate / file history, multi-repo UI.

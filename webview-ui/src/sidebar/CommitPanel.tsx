@@ -12,7 +12,7 @@ const ROW_HEIGHT = 30;
 interface SavedState { asTree: boolean; message: string }
 
 export default function CommitPanel() {
-  const { changes, operation, loaded } = useStore();
+  const { changes, operation, conflictLabels, mergeMessage, loaded } = useStore();
   const saved = useMemo(() => getState<SavedState>(), []);
   const [asTree, setAsTree] = useState(saved?.asTree ?? true);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -115,6 +115,13 @@ export default function CommitPanel() {
       }
       items.push('separator');
     }
+    // 选中的全是冲突文件：可以整个文件直接用某一边的版本
+    if (conflictLabels && entries.every(entry => entry.kind === 'conflict')) {
+      const accept = (side: 'ours' | 'theirs') => () => postMessage({ type: 'resolveConflicts', paths, side });
+      items.push({ label: t('Accept Yours ({0})', conflictLabels.ours), icon: 'chevron-right', onSelect: accept('ours') });
+      items.push({ label: t('Accept Theirs ({0})', conflictLabels.theirs), icon: 'chevron-left', onSelect: accept('theirs') });
+      items.push('separator');
+    }
     if (anyTracked) {
       items.push({ label: t('Roll Back…'), icon: 'discard', danger: true, onSelect: () => postMessage({ type: 'rollbackChanges', paths }) });
     }
@@ -195,7 +202,7 @@ export default function CommitPanel() {
         </div>
       </div>
 
-      <CommitBox includedCount={includedCount} operation={operation} />
+      <CommitBox includedCount={includedCount} operation={operation} mergeMessage={mergeMessage} />
       {menu.element}
     </div>
   );
@@ -273,7 +280,7 @@ const OPERATION_TEXT: Record<OperationKind, () => string> = {
   revert: () => t('Revert in progress. Resolve conflicts, then continue.'),
 };
 
-function CommitBox({ includedCount, operation }: { includedCount: number; operation?: OperationKind }) {
+function CommitBox({ includedCount, operation, mergeMessage }: { includedCount: number; operation?: OperationKind; mergeMessage?: string }) {
   const [message, setMessage] = useState(() => getState<SavedState>()?.message ?? '');
   const [amend, setAmend] = useState(false);
   const [signoff, setSignoff] = useState(false);
@@ -293,6 +300,11 @@ function CommitBox({ includedCount, operation }: { includedCount: number; operat
   useEffect(() => onMessage((reply: ExtensionMessage) => {
     if (reply.type === 'loadLastCommitMessage' && amendRef.current) updateMessage(reply.message);
   }), []);
+
+  // 合并进行中：说明框是空的就预填 git 准备好的合并说明，用户已经写了内容则不动
+  useEffect(() => {
+    if (mergeMessage && message.trim() === '') updateMessage(mergeMessage);
+  }, [mergeMessage]);
 
   const toggleAmend = () => {
     if (amend) {

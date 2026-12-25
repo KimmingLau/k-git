@@ -521,6 +521,74 @@ describe('MergeController', () => {
     expect((await git.run(['diff', '--name-only', '--diff-filter=U'])).trim()).toBe('');
   });
 
+  it('界面上还有没处理的冲突时，应用前先确认；不确认就什么都不做', async () => {
+    const { app, host, repo, git } = await setup('conflict');
+    const before = repo.read('a.txt');
+    await app.merge.show(app.repos.active!, 'a.txt');
+    host.confirmAnswer = false;
+    await app.merge.receive({ type: 'applyAndContinue', path: 'a.txt', content: 'one\nhalf done\n', unresolved: 1 });
+    expect(host.confirmCount).toBe(1);
+    expect(repo.read('a.txt')).toBe(before);
+    expect((await git.run(['diff', '--name-only', '--diff-filter=U'])).trim().split('\n')).toEqual(['a.txt', 'b.txt']);
+  });
+
+  it('全部解决后提示提交来完成合并', async () => {
+    const { app, host } = await setup('mergeMixed');
+    await app.merge.show(app.repos.active!);
+    await app.merge.receive({ type: 'applyAndContinue', path: 'src/calc.ts', content: 'merged\n' });
+    expect(host.infos).toContain('All conflicts resolved. Commit to finish the merge.');
+  });
+
+  it('变基时全部解决后询问是否继续，确认后变基完成', async () => {
+    const { app, host, git, last } = await setup('rebaseInProgress');
+    await app.merge.show(app.repos.active!);
+    expect(last('merge', 'loadMergeConflict')?.conflict.theirsLabel).toContain('topic change');
+    await app.merge.receive({ type: 'applyAndContinue', path: 'a.txt', content: 'main and topic\n' });
+    expect(host.confirmCount).toBe(1);
+    expect((await git.run(['log', '-1', '--format=%s'])).trim()).toBe('topic change');
+    expect((await git.run(['branch', '--show-current'])).trim()).toBe('topic');
+  });
+
+  it('在提交面板里整个文件接受某一边；编辑器开着的文件被解决后换到下一个', async () => {
+    const { app, host, repo, last } = await setup('conflict');
+    await app.sidebar.receive({ type: 'ready' });
+    expect(last('sidebar', 'loadChanges')?.conflictLabels).toEqual({ ours: 'main', theirs: 'feature/theirs' });
+    expect(last('sidebar', 'loadChanges')?.mergeMessage).toMatch(/^Merge branch 'feature\/theirs'/);
+    await app.merge.show(app.repos.active!, 'a.txt');
+
+    await app.sidebar.receive({ type: 'resolveConflicts', paths: ['a.txt'], side: 'theirs' });
+    expect(repo.read('a.txt')).toContain('TWO theirs');
+    expect(last('merge', 'loadMergeConflict')?.conflict.path).toBe('b.txt');
+    expect(last('sidebar', 'loadChanges')?.changes.filter(change => change.kind === 'conflict').map(change => change.path)).toEqual(['b.txt']);
+
+    await app.sidebar.receive({ type: 'resolveConflicts', paths: ['b.txt'], side: 'ours' });
+    expect(host.closed).toEqual(['merge']);
+    expect(last('sidebar', 'loadChanges')?.conflictLabels).toBeUndefined();
+  });
+
+  it('一边删了文件时不打开编辑器，让用户选保留还是删除', async () => {
+    const { app, host, repo } = await setup('deleteConflict');
+    host.pickAnswer = 'theirs';
+    await app.merge.show(app.repos.active!, 'deleted-by-us.txt');
+    expect(host.revealed).toEqual([]);
+    expect(host.pickItems.pop()).toEqual(['ours', 'theirs']);
+    expect(repo.read('deleted-by-us.txt')).toBe('theirs change\n');
+
+    // 第二个文件是对方删的，仍然选对方：文件被删除
+    await app.merge.show(app.repos.active!, 'deleted-by-them.txt');
+    expect(() => repo.read('deleted-by-them.txt')).toThrow();
+    expect(host.pickTitles.pop()).toBe('deleted-by-them.txt was changed in main and deleted in feature/theirs');
+  });
+
+  it('不是 UTF-8 的文件不打开编辑器，取消选择则不改动', async () => {
+    const { app, host, git } = await setup('encodingConflict');
+    host.pickAnswer = undefined;
+    await app.merge.show(app.repos.active!);
+    expect(host.revealed).toEqual([]);
+    expect(host.pickTitles).toEqual(['gbk.txt cannot be merged line by line. Choose a version']);
+    expect((await git.run(['diff', '--name-only', '--diff-filter=U'])).trim()).toBe('gbk.txt');
+  });
+
   it('Cancel 只关闭编辑器，不改文件', async () => {
     const { app, host, repo } = await setup('conflict');
     const before = repo.read('a.txt');

@@ -7,6 +7,10 @@ interface SidebarState {
   operation?: OperationKind;
   /** 当前分支名；没有指向分支时是 undefined */
   branch?: string;
+  /** 有冲突文件时，冲突两边的名字 */
+  conflictLabels?: { ours: string; theirs: string };
+  /** 合并进行中时 git 准备好的提交说明 */
+  mergeMessage?: string;
   branches: BranchInfo[];
   tags: TagInfo[];
   stashes: StashInfo[];
@@ -14,7 +18,7 @@ interface SidebarState {
   favorites: string[];
   /** 数据是否已经从扩展加载过一次，用来区分"还在加载"和"没有改动" */
   loaded: boolean;
-  setChanges: (changes: ChangeEntry[], operation?: OperationKind, branch?: string) => void;
+  setChanges: (data: Pick<SidebarState, 'changes' | 'operation' | 'branch' | 'conflictLabels' | 'mergeMessage'>) => void;
   setRefs: (refs: Pick<SidebarState, 'branches' | 'tags' | 'stashes' | 'favorites'>) => void;
 }
 
@@ -25,6 +29,6 @@ export const useStore = create<SidebarState>(set => ({
   stashes: [],
   favorites: [],
   loaded: false,
-  setChanges: (changes, operation, branch) => set({ changes, operation, branch, loaded: true }),
+  setChanges: data => set({ ...data, loaded: true }),
   setRefs: refs => set(refs),
 }));

@@ -346,14 +346,66 @@ describe('tags 和 stash', () => {
 });
 
 describe('merge', () => {
-  it('读出冲突文件的三个版本和带标记的文本', async () => {
-    const { git } = useScenario('conflict');
+  it('读出冲突文件的三个版本和两边的名字', async () => {
+    const { git } = sharedScenario('conflict');
     const conflict = await merge.getMergeConflict(git, 'a.txt');
     expect(conflict.base).toContain('two');
     expect(conflict.ours).toContain('TWO ours');
     expect(conflict.theirs).toContain('TWO theirs');
-    expect(conflict.raw).toContain('<<<<<<< main');
-    expect(conflict.raw).toContain('>>>>>>> feature/theirs');
+    expect(conflict).toMatchObject({
+      oursLabel: 'main', theirsLabel: 'feature/theirs', oursDeleted: false, theirsDeleted: false, unsupported: false,
+    });
+  });
+
+  it('三个版本的换行都统一成 LF', async () => {
+    const { git } = sharedScenario('conflict');
+    const conflict = await merge.getMergeConflict(git, 'b.txt');
+    expect(conflict.base).toBe('alpha\nbeta\ngamma\n');
+    expect(conflict.ours).toBe('alpha\nBETA ours\ngamma\n');
+    expect(conflict.theirs).toBe('alpha\nBETA theirs\ngamma\n');
+  });
+
+  it('变基时，对方的名字是正在处理的那个提交', async () => {
+    const { git } = sharedScenario('rebaseInProgress');
+    const conflict = await merge.getMergeConflict(git, 'a.txt');
+    expect(conflict.oursLabel).toBe('HEAD');
+    expect(conflict.theirsLabel).toMatch(/^[0-9a-f]{7,} topic change$/);
+    expect(conflict.ours).toBe('main\n');
+    expect(conflict.theirs).toBe('topic\n');
+  });
+
+  it('一边删除了文件时标出是哪一边', async () => {
+    const { git } = sharedScenario('deleteConflict');
+    expect(await merge.getMergeConflict(git, 'deleted-by-us.txt')).toMatchObject({ oursDeleted: true, theirsDeleted: false });
+    expect(await merge.getMergeConflict(git, 'deleted-by-them.txt')).toMatchObject({ oursDeleted: false, theirsDeleted: true });
+  });
+
+  it('不是 UTF-8 编码的文件标记为不能逐行合并', async () => {
+    const { git } = sharedScenario('encodingConflict');
+    expect((await merge.getMergeConflict(git, 'gbk.txt')).unsupported).toBe(true);
+  });
+
+  it('整个文件接受某一边的版本', async () => {
+    const { git, repo } = useScenario('conflict');
+    await merge.acceptSide(git, ['a.txt'], 'theirs');
+    expect(repo.read('a.txt')).toBe('one\nTWO theirs\nthree\n\nfour\nFIVE theirs\nsix\n');
+    await merge.acceptSide(git, ['b.txt'], 'ours');
+    expect(fs.readFileSync(path.join(repo.root, 'b.txt'), 'utf8')).toBe('alpha\r\nBETA ours\r\ngamma\r\n');
+    expect(await status.getConflictedFiles(git)).toEqual([]);
+  });
+
+  it('接受的那一边把文件删了，文件就被删除；另一边则保留内容', async () => {
+    const { git, repo } = useScenario('deleteConflict');
+    await merge.acceptSide(git, ['deleted-by-us.txt', 'deleted-by-them.txt'], 'ours');
+    expect(fs.existsSync(path.join(repo.root, 'deleted-by-us.txt'))).toBe(false);
+    expect(repo.read('deleted-by-them.txt')).toBe('ours change\n');
+    expect(await status.getConflictedFiles(git)).toEqual([]);
+  });
+
+  it('接受某一边时不改动 GBK 文件的字节', async () => {
+    const { git, repo } = useScenario('encodingConflict');
+    await merge.acceptSide(git, ['gbk.txt'], 'theirs');
+    expect([...fs.readFileSync(path.join(repo.root, 'gbk.txt'))]).toEqual([0xd6, 0xd0, 0xce, 0xc4, 0x32, 0x0a]);
   });
 
   it('保存合并结果时保持文件原来的 CRLF 换行', async () => {

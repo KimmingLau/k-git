@@ -1,0 +1,68 @@
+/* 合并编辑器：工具栏 + 三栏（我方 | 结果 | 对方） */
+html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+body.kg-root { background: var(--vscode-editor-background); }
+
+.merge-app {
+  display: flex; flex-direction: column; height: 100%;
+  /* 三种底色：冲突、没有冲突的改动、已经处理完的冲突 */
+  --merge-conflict: var(--vscode-charts-red, #f14c4c);
+  --merge-change: var(--vscode-charts-blue, #3794ff);
+  --merge-resolved: var(--vscode-charts-green, #89d185);
+}
+.merge-notice { padding: 40px 20px; text-align: center; color: var(--kg-muted); }
+
+.merge-toolbar {
+  display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  padding: 4px 8px; border-bottom: 1px solid var(--kg-border);
+  white-space: nowrap;
+}
+.merge-toolbar .kg-icon-button:disabled, .merge-pane-header .kg-icon-button:disabled { opacity: 0.4; cursor: default; }
+.merge-summary {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; padding: 0 10px; height: 22px;
+  border-radius: 999px; font-weight: 600;
+  color: color-mix(in srgb, var(--merge-resolved) 70%, var(--kg-fg));
+  background: color-mix(in srgb, var(--merge-resolved) 16%, transparent);
+}
+.merge-summary.is-pending {
+  color: color-mix(in srgb, var(--merge-conflict) 70%, var(--kg-fg));
+  background: color-mix(in srgb, var(--merge-conflict) 16%, transparent);
+}
+.merge-summary .codicon { color: inherit; }
+.merge-merged { margin-left: 8px; color: var(--kg-muted); font-size: 0.92em; }
+.merge-path { display: inline-flex; align-items: center; gap: 5px; margin-left: 12px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.merge-path .codicon { color: var(--kg-muted); }
+
+.merge-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.merge-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.merge-pane + .merge-pane { border-left: 1px solid var(--kg-border); }
+.merge-pane-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0;
+  height: 28px; padding: 0 8px; border-bottom: 1px solid var(--kg-border);
+}
+.merge-pane-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--kg-muted); }
+.merge-pane-title b { margin-left: 6px; color: var(--kg-fg); font-weight: 600; }
+.merge-editor { flex: 1; min-height: 0; overflow: hidden; }
+.merge-editor > .cm-editor { height: 100%; }
+
+/* ── 改动所在行的底色 ── */
+.merge-editor .kg-merge-line.is-conflict { background: color-mix(in srgb, var(--merge-conflict) 15%, transparent); }
+.merge-editor .kg-merge-line.is-change { background: color-mix(in srgb, var(--merge-change) 13%, transparent); }
+.merge-editor .kg-merge-line.is-resolved { background: color-mix(in srgb, var(--merge-resolved) 12%, transparent); }
+/* 这一栏在这个位置没有内容（例如这一边把这几行删了）：只画一条细线标出位置 */
+.merge-editor .kg-merge-line.is-empty { background: transparent; }
+.merge-editor .kg-merge-line.is-empty.is-conflict { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--merge-conflict) 70%, transparent); }
+.merge-editor .kg-merge-line.is-empty.is-change { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--merge-change) 70%, transparent); }
+.merge-editor .kg-merge-line.is-empty.is-resolved { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--merge-resolved) 70%, transparent); }
+
+/* ── 冲突旁边的"采用 / 忽略"按钮 ── */
+.kg-merge-gutter { padding: 0 2px; }
+.kg-merge-gutter .cm-gutterElement { display: flex; align-items: center; justify-content: center; }
+.kg-merge-actions { display: inline-flex; align-items: center; gap: 1px; }
+.kg-merge-action {
+  display: grid; place-items: center; width: 18px; height: 18px;
+  border-radius: 999px; color: var(--kg-muted); cursor: pointer; font-size: 13px !important;
+  transition: background var(--kg-ease), color var(--kg-ease);
+}
+.kg-merge-action:hover { background: var(--kg-hover); color: var(--kg-fg); }
+.kg-merge-action[data-action='accept'] { color: var(--kg-accent); }
+.kg-merge-action[data-action='accept']:hover { background: var(--kg-accent); color: var(--kg-accent-fg); }

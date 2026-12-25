@@ -77,7 +77,7 @@ class CheckMarker extends GutterMarker {
   }
 }
 
-const baseTheme = EditorView.theme({
+export const baseTheme = EditorView.theme({
   '&': { height: '100%', color: 'var(--vscode-editor-foreground)', backgroundColor: 'var(--vscode-editor-background)' },
   '.cm-scroller': {
     fontFamily: 'var(--vscode-editor-font-family, monospace)',

@@ -29,7 +29,7 @@ export class FixtureRepo {
     }
   }
 
-  write(relativePath: string, content: string): void {
+  write(relativePath: string, content: string | Buffer): void {
     const fullPath = path.join(this.root, relativePath);
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, content);
@@ -186,6 +186,96 @@ export const scenarios = {
     repo.git('checkout', 'main');
     repo.write('a.txt', 'one\nTWO ours\nthree\n\nfour\nFIVE ours\nsix\n');
     repo.write('b.txt', 'alpha\r\nBETA ours\r\ngamma\r\n');
+    repo.commit('ours change');
+    repo.gitAllowFail('merge', 'feature/theirs');
+    return repo;
+  },
+
+  /** 合并进行到一半：同一个文件里有只在一边改的地方、两边改得一样的地方，还有一处真正的冲突 */
+  mergeMixed(root: string): FixtureRepo {
+    const calculator = (options: { header?: string; subtract: string; multiply: string; version: number }) => [
+      ...(options.header ? [options.header] : []),
+      'export function add(a: number, b: number) {', '  return a + b;', '}', '',
+      'export function subtract(a: number, b: number) {', options.subtract, '}', '',
+      'export function multiply(a: number, b: number) {', options.multiply, '}', '',
+      'export function divide(a: number, b: number) {', '  return a / b;', '}', '',
+      `export const version = ${options.version};`, '',
+    ].join('\n');
+    const repo = initRepo(root);
+    repo.write('src/calc.ts', calculator({ subtract: '  return a - b;', multiply: '  return a * b;', version: 1 }));
+    repo.commit('init');
+    repo.git('checkout', '-b', 'feature/theirs');
+    repo.write('src/calc.ts', calculator({ subtract: '  return a - b; // checked', multiply: '  return b * a;', version: 2 }));
+    repo.commit('theirs change');
+    repo.git('checkout', 'main');
+    repo.write('src/calc.ts', calculator({ header: '// calculator', subtract: '  return a - b;', multiply: '  return Math.imul(a, b);', version: 2 }));
+    repo.commit('ours change');
+    repo.gitAllowFail('merge', 'feature/theirs');
+    return repo;
+  },
+
+  /** 合并进行到一半：一个 120 行的文件里有三处冲突，另外一边加了几行、一边删了几行。用来试滚动和跳转 */
+  mergeLong(root: string): FixtureRepo {
+    const content = (edit: (lines: string[]) => void) => {
+      const lines = Array.from({ length: 120 }, (_, index) => `line ${index + 1}`);
+      edit(lines);
+      return `${lines.join('\n')}\n`;
+    };
+    // 从后往前改，前面的行号不受增删影响
+    const repo = initRepo(root);
+    repo.write('long.txt', content(() => undefined));
+    repo.commit('init');
+    repo.git('checkout', '-b', 'feature/theirs');
+    repo.write('long.txt', content(lines => {
+      lines[109] = 'line 110 theirs';
+      lines.splice(79, 5);
+      lines[59] = 'line 60 theirs';
+      lines[9] = 'line 10 theirs';
+    }));
+    repo.commit('theirs change');
+    repo.git('checkout', 'main');
+    repo.write('long.txt', content(lines => {
+      lines[109] = 'line 110 ours';
+      lines[59] = 'line 60 ours';
+      lines.splice(29, 0, 'inserted 1', 'inserted 2', 'inserted 3', 'inserted 4', 'inserted 5');
+      lines[9] = 'line 10 ours';
+    }));
+    repo.commit('ours change');
+    repo.gitAllowFail('merge', 'feature/theirs');
+    return repo;
+  },
+
+  /** 合并进行到一半：一个文件我方删了、对方改了；另一个文件我方改了、对方删了 */
+  deleteConflict(root: string): FixtureRepo {
+    const repo = initRepo(root);
+    repo.write('deleted-by-us.txt', 'keep\n');
+    repo.write('deleted-by-them.txt', 'keep\n');
+    repo.commit('init');
+    repo.git('checkout', '-b', 'feature/theirs');
+    repo.write('deleted-by-us.txt', 'theirs change\n');
+    repo.remove('deleted-by-them.txt');
+    repo.commit('theirs change');
+    repo.git('checkout', 'main');
+    repo.remove('deleted-by-us.txt');
+    repo.write('deleted-by-them.txt', 'ours change\n');
+    repo.commit('ours change');
+    repo.gitAllowFail('merge', 'feature/theirs');
+    return repo;
+  },
+
+  /** 合并进行到一半：冲突的文件是 GBK 编码，不是 UTF-8 */
+  encodingConflict(root: string): FixtureRepo {
+    // “中文”两个字的 GBK 编码
+    const chinese = [0xd6, 0xd0, 0xce, 0xc4];
+    const line = (...extra: number[]) => Buffer.from([...chinese, ...extra, 0x0a]);
+    const repo = initRepo(root);
+    repo.write('gbk.txt', line());
+    repo.commit('init');
+    repo.git('checkout', '-b', 'feature/theirs');
+    repo.write('gbk.txt', line(0x32));
+    repo.commit('theirs change');
+    repo.git('checkout', 'main');
+    repo.write('gbk.txt', line(0x31));
     repo.commit('ours change');
     repo.gitAllowFail('merge', 'feature/theirs');
     return repo;

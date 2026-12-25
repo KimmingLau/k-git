@@ -138,12 +138,23 @@ export interface ChunkSelection {
 /** 仓库停在一个没做完的操作上 */
 export type OperationKind = 'merge' | 'rebase' | 'cherry-pick' | 'revert';
 
+/** 一个冲突文件的三个版本。文本的换行统一成 \n；某一边没有这个文件时内容是空字符串 */
 export interface MergeConflict {
   path: string;
-  ours: string;
+  /** 两边分叉前的共同版本 */
   base: string;
+  /** 当前所在这一边的版本 */
+  ours: string;
+  /** 被合并进来那一边的版本 */
   theirs: string;
-  raw: string; // 带冲突标记（<<<<<<< / ======= / >>>>>>>）的合并文本
+  /** 两边的名字，例如分支名，显示在界面上 */
+  oursLabel: string;
+  theirsLabel: string;
+  /** 这一边把文件删了 */
+  oursDeleted: boolean;
+  theirsDeleted: boolean;
+  /** 二进制文件或不是 UTF-8 编码，不能逐行合并，只能整个文件选一边 */
+  unsupported: boolean;
 }
 
 /** 对一个分支能做的操作 */
@@ -181,7 +192,16 @@ export type ExtensionMessage =
   | { type: 'loadComparison'; hash: string; files: ChangedFile[] }
   /** 让页面把一段文字写进剪贴板，并显示一句提示 */
   | { type: 'copyText'; text: string; message: string }
-  | { type: 'loadChanges'; changes: ChangeEntry[]; operation?: OperationKind; branch?: string }
+  | {
+      type: 'loadChanges';
+      changes: ChangeEntry[];
+      operation?: OperationKind;
+      branch?: string;
+      /** 有冲突文件时，冲突两边的名字 */
+      conflictLabels?: { ours: string; theirs: string };
+      /** 合并进行中时，git 准备好的合并提交说明，用来预填提交说明框 */
+      mergeMessage?: string;
+    }
   | { type: 'loadBranches'; branches: BranchInfo[] }
   /** 侧边栏的分支区：分支、tag、stash，以及收藏的分支名 */
   | { type: 'loadRefs'; branches: BranchInfo[]; tags: TagInfo[]; stashes: StashInfo[]; favorites: string[] }
@@ -221,6 +241,8 @@ export type WebviewMessage =
   | { type: 'getMessageHistory' }
   | { type: 'operationAction'; action: 'continue' | 'abort' | 'skip' }
   | { type: 'openMergeForFile'; path: string }
+  /** 冲突文件整个用某一边的版本 */
+  | { type: 'resolveConflicts'; paths: string[]; side: 'ours' | 'theirs' }
   // 分支、tag、stash、远程
   | { type: 'branchAction'; action: BranchAction; name: string; remote: boolean }
   | { type: 'tagAction'; action: 'checkout' | 'delete' | 'push' | 'deleteRemote'; name: string }
@@ -258,8 +280,7 @@ export type WebviewMessage =
   | { type: 'openInEditor'; path: string; line?: number }
   | { type: 'openAdjacentFileDiff'; direction: 'prev' | 'next' }
   // 合并编辑器
-  | { type: 'saveMergeResult'; path: string; content: string }
-  | { type: 'markResolved'; path: string }
   | { type: 'openAdjacentFileMerge'; direction: 'prev' | 'next' }
-  | { type: 'applyAndContinue'; path: string; content: string }
+  /** 保存合并结果并标记为已解决；unresolved 是界面上还没处理的冲突数 */
+  | { type: 'applyAndContinue'; path: string; content: string; unresolved?: number }
   | { type: 'closeView' };

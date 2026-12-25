@@ -19,8 +19,10 @@ export default function App() {
 
   useEffect(() => {
     const unsubscribe = onMessage((message: ExtensionMessage) => {
-      if (message.type === 'loadChanges') setChanges(message.changes, message.operation, message.branch);
-      else if (message.type === 'loadRefs') {
+      if (message.type === 'loadChanges') {
+        const { changes, operation, branch, conflictLabels, mergeMessage } = message;
+        setChanges({ changes, operation, branch, conflictLabels, mergeMessage });
+      } else if (message.type === 'loadRefs') {
         setRefs({ branches: message.branches, tags: message.tags, stashes: message.stashes, favorites: message.favorites });
       }
     });
