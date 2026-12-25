@@ -162,3 +162,7 @@ textarea.kg-input { resize: none; line-height: 1.5; display: block; }
 
 /* 菜单项很多时（例如分支列表）在菜单内部滚动 */
 .kg-menu { max-height: calc(100vh - 16px); overflow-y: auto; }
+
+/* 切换仓库的按钮：比普通按钮矮一点，放在标题行里 */
+.kg-repository-switcher { height: 22px; padding: 0 8px; margin-left: 8px; font-weight: 400; max-width: 60%; }
+.kg-repository-switcher .codicon:last-child { opacity: 0.6; font-size: 12px; }

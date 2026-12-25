@@ -118,6 +118,21 @@ export function revert(git: GitRunner, hash: string): Promise<string> {
   return git.write(() => git.run(['revert', '--no-commit', hash]));
 }
 
+/**
+ * 检查提交说明的写法：
+ * subjectTooLong 第一行超过了限定长度；noBlankLine 第一行后面没有空一行就接着写正文。
+ * subjectLimit 为 0 表示不检查长度。
+ */
+export function findMessageProblems(
+  message: string, subjectLimit: number, requireBlankLine: boolean,
+): Array<'subjectTooLong' | 'noBlankLine'> {
+  const lines = message.trim().split(/\r?\n/);
+  const problems: Array<'subjectTooLong' | 'noBlankLine'> = [];
+  if (subjectLimit > 0 && lines[0].length > subjectLimit) problems.push('subjectTooLong');
+  if (requireBlankLine && lines.length > 1 && lines[1].trim() !== '') problems.push('noBlankLine');
+  return problems;
+}
+
 export type ResetMode = 'soft' | 'mixed' | 'hard' | 'keep';
 
 export function resetToCommit(git: GitRunner, hash: string, mode: ResetMode): Promise<string> {

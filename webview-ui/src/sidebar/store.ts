@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { BranchInfo, ChangeEntry, OperationKind, StashInfo, TagInfo } from '../shared/types';
+import { BranchInfo, ChangeEntry, OperationKind, RepositoryInfo, StashInfo, TagInfo } from '../shared/types';
 
 interface SidebarState {
   changes: ChangeEntry[];
@@ -16,10 +16,14 @@ interface SidebarState {
   stashes: StashInfo[];
   /** 收藏的分支名 */
   favorites: string[];
+  /** 工作区里的仓库，以及当前是哪个 */
+  repositories: RepositoryInfo[];
+  activeRepository?: string;
   /** 数据是否已经从扩展加载过一次，用来区分"还在加载"和"没有改动" */
   loaded: boolean;
   setChanges: (data: Pick<SidebarState, 'changes' | 'operation' | 'branch' | 'conflictLabels' | 'mergeMessage'>) => void;
   setRefs: (refs: Pick<SidebarState, 'branches' | 'tags' | 'stashes' | 'favorites'>) => void;
+  setRepositories: (repositories: RepositoryInfo[], active?: string) => void;
 }
 
 export const useStore = create<SidebarState>(set => ({
@@ -28,7 +32,9 @@ export const useStore = create<SidebarState>(set => ({
   tags: [],
   stashes: [],
   favorites: [],
+  repositories: [],
   loaded: false,
   setChanges: data => set({ ...data, loaded: true }),
   setRefs: refs => set(refs),
+  setRepositories: (repositories, activeRepository) => set({ repositories, activeRepository }),
 }));

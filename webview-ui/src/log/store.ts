@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { BranchInfo, ChangedFile, CommitDetail, CommitNode, LogFilters } from '../shared/types';
+import { BranchInfo, ChangedFile, CommitDetail, CommitNode, LogFilters, RepositoryInfo } from '../shared/types';
 
 interface LogState {
   commits: CommitNode[];
@@ -9,7 +9,12 @@ interface LogState {
   branches: BranchInfo[];
   /** 当前 git 用户的名字，用于"只看我的提交" */
   userName?: string;
+  /** 列表里的时间显示成具体日期还是"3 天前" */
+  dateFormat: 'absolute' | 'relative';
   loading: boolean;
+  /** 工作区里的仓库，以及当前是哪个 */
+  repositories: RepositoryInfo[];
+  activeRepository?: string;
   /** 数据是否已经加载过一次 */
   loaded: boolean;
   /** 选中的提交 hash，可多选 */
@@ -19,8 +24,9 @@ interface LogState {
   /** "和工作区比较"的结果；有值时详情面板显示它 */
   comparison?: { hash: string; files: ChangedFile[] };
 
-  setCommits: (commits: CommitNode[], hasMore: boolean, filters: LogFilters, userName?: string) => void;
+  setCommits: (commits: CommitNode[], hasMore: boolean, filters: LogFilters, userName?: string, dateFormat?: 'absolute' | 'relative') => void;
   setBranches: (branches: BranchInfo[]) => void;
+  setRepositories: (repositories: RepositoryInfo[], active?: string) => void;
   setLoading: (loading: boolean) => void;
   select: (hashes: string[]) => void;
   setDetail: (detail: CommitDetail) => void;
@@ -32,22 +38,25 @@ export const useStore = create<LogState>(set => ({
   hasMore: false,
   filters: {},
   branches: [],
+  repositories: [],
+  dateFormat: 'absolute',
   loading: false,
   loaded: false,
   selected: [],
 
   // 刷新后还在列表里的提交保持选中
-  setCommits: (commits, hasMore, filters, userName) => set(state => {
+  setCommits: (commits, hasMore, filters, userName, dateFormat = 'absolute') => set(state => {
     const existing = new Set(commits.map(commit => commit.hash));
     const selected = state.selected.filter(hash => existing.has(hash));
     const keepDetail = selected.length === state.selected.length;
     return {
-      commits, hasMore, filters, userName, loaded: true, selected,
+      commits, hasMore, filters, userName, dateFormat, loaded: true, selected,
       detail: keepDetail ? state.detail : undefined,
       comparison: keepDetail ? state.comparison : undefined,
     };
   }),
   setBranches: branches => set({ branches }),
+  setRepositories: (repositories, activeRepository) => set({ repositories, activeRepository }),
   setLoading: loading => set({ loading }),
   select: hashes => set(state => ({
     selected: hashes,

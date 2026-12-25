@@ -1,6 +1,36 @@
 # K-Git
 
-VS Code 扩展：增强 Git 使用体验（Git Log 图、分支管理、三路合并编辑器等）。
+VS Code / Cursor 扩展：把 IntelliJ IDEA 的 Git 使用体验带到编辑器里。界面跟随编辑器的语言（中文、英文）和主题。
+
+## 功能
+
+| 功能 | 说明 |
+|---|---|
+| 提交面板 | 改动按目录树或列表显示；勾选只是标记，提交时只提交勾选的文件；可以只提交文件里的某几块改动；Amend、Sign-off、历史提交说明；回滚、加入 .gitignore |
+| Diff | 并排或单栏，语法高亮，字符级差异；本地改动可以直接编辑；每块改动可以单独勾选或撤销 |
+| Git Log | 提交图，按分支、作者、日期、文字或提交号过滤；看提交详情和改动；Cherry-Pick、Revert、Reset、新建分支和 Tag |
+| 改写历史 | 撤销提交、修改提交说明、Fixup、Squash、删除提交、交互式 Rebase（调整顺序、压缩、改说明） |
+| 分支 | 分支树（搜索、收藏），切换、新建、改名、删除、合并、Rebase、比较；状态栏可以切换分支 |
+| 远程 | 推送（先确认推什么，强制推送用 `--force-with-lease`）、拉取、更新项目、Fetch |
+| Stash 和 Tag | 存入、应用、删除、从 Stash 建分支；Tag 的创建、删除、推送 |
+| 合并冲突 | 三栏合并编辑器（我的、结果、对方），没有冲突的改动自动合并；也可以整个文件接受某一边 |
+| 标注和历史 | Annotate（Git Blame）、文件历史、选中部分的历史、与分支或 Tag 比较 |
+| 多仓库 | 工作区里有多个仓库或子模块时，可以在提交面板和 Git Log 里切换当前仓库 |
+
+入口：活动栏的 K-Git 图标（提交面板和分支）、底部面板的 Git Log、编辑器和资源管理器右键菜单里的 K-Git 子菜单。
+
+## 设置项
+
+| 设置 | 默认值 | 说明 |
+|---|---|---|
+| `git-plus.maxLogEntries` | 1000 | Git Log 每次加载多少个提交 |
+| `git-plus.showAllBranches` | true | Git Log 是否显示所有分支 |
+| `git-plus.dateFormat` | absolute | Git Log 的时间显示成具体日期，还是"3 天前"这种（relative） |
+| `git-plus.updateMethod` | merge | 更新项目和更新分支时用 merge 还是 rebase |
+| `git-plus.protectedBranches` | main、master | 这些分支不提供强制推送 |
+| `git-plus.autoFetchInterval` | 0 | 每隔多少分钟在后台 Fetch 一次，0 表示关闭 |
+| `git-plus.commitMessage.subjectLimit` | 72 | 提交说明第一行超过这个长度时提醒，0 表示不检查 |
+| `git-plus.commitMessage.blankLineAfterSubject` | true | 第一行后面没有空行时提醒 |
 
 ## 前置要求
 
@@ -54,7 +84,7 @@ npm test
 npm run harness
 ```
 
-不启动 VS Code，直接在浏览器 `http://localhost:5199/` 里运行四个界面，背后是真实的控制器和 `.fixtures/` 下的测试仓库。可在页面顶部切换场景和深浅色。
+不启动 VS Code，直接在浏览器 `http://localhost:5199/` 里运行各个界面，背后是真实的控制器和 `.fixtures/` 下的测试仓库。可在页面顶部切换场景和深浅色。
 
 ### 静态检查
 

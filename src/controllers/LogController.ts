@@ -70,8 +70,12 @@ export class LogController extends Controller {
         branches.getBranches(repository.git),
         getUserName(repository.git),
       ]);
+      this.sendRepositories();
       this.send({ type: 'loadBranches', branches: branchList });
-      this.send({ type: 'loadCommits', commits: GraphLayout.assignLanes(commits), hasMore, filters: this.filters, userName });
+      this.send({
+        type: 'loadCommits', commits: GraphLayout.assignLanes(commits), hasMore, filters: this.filters, userName,
+        dateFormat: host.setting<'absolute' | 'relative'>('dateFormat', 'absolute'),
+      });
     } finally {
       this.send({ type: 'setLoading', loading: false });
     }

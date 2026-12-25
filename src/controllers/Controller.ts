@@ -2,6 +2,9 @@ import { Repository } from '../git/RepositoryManager';
 import { ExtensionMessage, MessageEnvelope, WebviewMessage } from '../git/types';
 import type { App } from './App';
 
+/** 用户在确认框里点了取消：不算出错，不弹提示，但要让界面知道这次操作没有做 */
+export class Cancelled extends Error {}
+
 /** 一个界面对应的控制器：接收界面发来的消息，执行 git 操作，把结果发回界面 */
 export abstract class Controller {
   private sink?: (message: ExtensionMessage) => void;
@@ -30,11 +33,19 @@ export abstract class Controller {
       if (message.type === 'ready') {
         // 界面加载完成后主动来要数据，这样不会因为界面还没准备好而丢消息
         await this.refresh();
+      } else if (message.type === 'selectRepository') {
+        // 切换当前仓库：所有界面都跟着换
+        this.app.repos.setActive(message.id);
+        await this.app.refreshAll();
       } else {
         await this.handle(message, repository);
       }
       this.finishRequest(message, true);
     } catch (error) {
+      if (error instanceof Cancelled) {
+        this.finishRequest(message, false);
+        return;
+      }
       const text = error instanceof Error ? error.message : String(error);
       this.app.host.error(text);
       this.send({ type: 'operationResult', success: false, message: text });
@@ -46,6 +57,16 @@ export abstract class Controller {
   abstract refresh(): Promise<void>;
 
   protected abstract handle(message: WebviewMessage, repository: Repository): Promise<void>;
+
+  /** 告诉界面工作区里有哪些仓库、当前是哪个（界面据此显示切换仓库的按钮） */
+  protected sendRepositories(): void {
+    const { repos } = this.app;
+    this.send({
+      type: 'loadRepositories',
+      repositories: repos.all.map(repository => ({ id: repository.id, name: repository.name })),
+      active: repos.active?.id,
+    });
+  }
 
   protected send(message: ExtensionMessage): void {
     this.sink?.(message);

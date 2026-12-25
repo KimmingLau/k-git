@@ -10,7 +10,7 @@ import Toolbar from './Toolbar';
 const TOAST_MS = 3000;
 
 export default function App() {
-  const { setCommits, setBranches, setLoading, setDetail, setComparison } = useStore();
+  const { setCommits, setBranches, setRepositories, setLoading, setDetail, setComparison } = useStore();
   const [toast, setToast] = useState('');
   // 右侧详情面板的宽度，拖动分隔条调整（往左拖变宽）
   const details = useDragResize(Math.max(280, Math.round(window.innerWidth * 0.32)), {
@@ -23,8 +23,9 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onMessage((message: ExtensionMessage) => {
       switch (message.type) {
-        case 'loadCommits': setCommits(message.commits, message.hasMore, message.filters, message.userName); break;
+        case 'loadCommits': setCommits(message.commits, message.hasMore, message.filters, message.userName, message.dateFormat); break;
         case 'loadBranches': setBranches(message.branches); break;
+        case 'loadRepositories': setRepositories(message.repositories, message.active); break;
         case 'setLoading': setLoading(message.loading); break;
         case 'loadCommitDetail': setDetail(message.detail); break;
         case 'loadComparison': setComparison(message.hash, message.files); break;

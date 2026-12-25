@@ -9,7 +9,7 @@ import { useStore } from './store';
 const MIN_PANE_HEIGHT = 140;
 
 export default function App() {
-  const { setChanges, setRefs } = useStore();
+  const { setChanges, setRefs, setRepositories } = useStore();
   // 上半部分是提交面板，下半部分是分支；中间的分隔条可以拖动
   const commitPane = useDragResize(Math.round(window.innerHeight * 0.62), {
     min: MIN_PANE_HEIGHT,
@@ -22,6 +22,8 @@ export default function App() {
       if (message.type === 'loadChanges') {
         const { changes, operation, branch, conflictLabels, mergeMessage } = message;
         setChanges({ changes, operation, branch, conflictLabels, mergeMessage });
+      } else if (message.type === 'loadRepositories') {
+        setRepositories(message.repositories, message.active);
       } else if (message.type === 'loadRefs') {
         setRefs({ branches: message.branches, tags: message.tags, stashes: message.stashes, favorites: message.favorites });
       }

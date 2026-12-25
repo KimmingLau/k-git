@@ -603,6 +603,52 @@ describe('MergeController', () => {
   });
 });
 
+describe('提交说明检查', () => {
+  it('第一行太长或后面没空行时先提醒；取消就不提交，界面知道这次没提交成功', async () => {
+    const { app, host, git, received } = await setup('dirty');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive({ type: 'setIncluded', paths: ['src/main.ts'], included: true });
+    const before = (await git.run(['rev-parse', 'HEAD'])).trim();
+
+    host.confirmAnswer = false;
+    await app.sidebar.receive({ type: 'commitChanges', message: 'title\nbody right after', amend: false, signoff: false, push: false, requestId: 7 });
+    expect(host.confirmCount).toBe(1);
+    expect((await git.run(['rev-parse', 'HEAD'])).trim()).toBe(before);
+    expect(host.errors).toEqual([]);
+    expect(received.sidebar).toContainEqual({ type: 'requestDone', requestId: 7, success: false, message: undefined });
+
+    host.confirmAnswer = true;
+    await app.sidebar.receive({ type: 'commitChanges', message: `${'x'.repeat(80)}`, amend: false, signoff: false, push: false });
+    expect(host.confirmCount).toBe(2);
+    expect((await git.run(['rev-parse', 'HEAD'])).trim()).not.toBe(before);
+  });
+
+  it('写法没问题时不打扰', async () => {
+    const { app, host } = await setup('dirty');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive({ type: 'setIncluded', paths: ['src/main.ts'], included: true });
+    await app.sidebar.receive({ type: 'commitChanges', message: 'fix: title\n\nbody', amend: false, signoff: false, push: false });
+    expect(host.confirmCount).toBe(0);
+  });
+});
+
+describe('多个仓库', () => {
+  it('列出工作区里的仓库；切换后提交面板和日志都换到那个仓库', async () => {
+    const { app, last } = await setup('submodule');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.log.receive({ type: 'ready' });
+    const loaded = last('sidebar', 'loadRepositories')!;
+    expect(loaded.repositories.map(repository => repository.name)).toEqual(['repo', 'child']);
+    expect(loaded.active).toBe(loaded.repositories[0].id);
+    expect(last('log', 'loadCommits')?.commits[0].subject).toBe('add submodule');
+
+    await app.sidebar.receive({ type: 'selectRepository', id: loaded.repositories[1].id });
+    expect(last('sidebar', 'loadRepositories')?.active).toBe(loaded.repositories[1].id);
+    expect(last('log', 'loadCommits')?.commits.map(commit => commit.subject)).toEqual(['child init']);
+    expect(last('log', 'loadRepositories')?.active).toBe(loaded.repositories[1].id);
+  });
+});
+
 describe('文件的历史和比较', () => {
   it('看文件历史：Log 只列出改过这个文件的提交，并带上过滤条件', async () => {
     const { app, last } = await setup('renames');

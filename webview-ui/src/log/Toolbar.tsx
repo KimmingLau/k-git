@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { t } from '../shared/i18n';
 import { LogFilters } from '../shared/types';
 import { Button, Icon, IconButton, MenuEntry, useContextMenu } from '../shared/ui';
+import RepositorySwitcher from '../shared/RepositorySwitcher';
 import { postMessage } from '../shared/vscodeApi';
 import { useStore } from './store';
 
@@ -12,7 +13,7 @@ const DATE_RANGES: Array<{ since: string; label: () => string }> = [
 ];
 
 export default function Toolbar() {
-  const { filters, branches, commits, userName, loading } = useStore();
+  const { filters, branches, commits, userName, loading, repositories, activeRepository } = useStore();
   const [search, setSearch] = useState(filters.search ?? '');
   const menu = useContextMenu();
 
@@ -60,6 +61,7 @@ export default function Toolbar() {
 
   return (
     <div className="log-toolbar">
+      <RepositorySwitcher repositories={repositories} active={activeRepository} />
       <div className="log-search">
         <Icon name="search" />
         <input

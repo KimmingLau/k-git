@@ -9,3 +9,15 @@ src/**
 .gitignore
 **/*.map
 webview-ui/vite.config.ts
+webview-ui/**
+.fixtures/**
+.claude/**
+test/**
+harness/**
+scripts/**
+docs/**
+dist/harness/**
+CLAUDE.md
+tsconfig.json
+vitest.config.ts
+.eslintrc.json

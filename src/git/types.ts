@@ -220,6 +220,13 @@ export interface BlameLine {
   previous?: { hash: string; path: string };
 }
 
+/** 工作区里的一个仓库，显示在切换仓库的菜单里 */
+export interface RepositoryInfo {
+  /** 仓库标识（仓库根目录） */
+  id: string;
+  name: string;
+}
+
 /** 每条 webview 消息都可以附带的信息：目标仓库和请求编号 */
 export interface MessageEnvelope {
   /** 仓库标识（仓库根目录）；不传表示当前仓库 */
@@ -230,7 +237,15 @@ export interface MessageEnvelope {
 
 // 扩展 → webview
 export type ExtensionMessage =
-  | { type: 'loadCommits'; commits: CommitNode[]; hasMore: boolean; filters: LogFilters; userName?: string }
+  | {
+      type: 'loadCommits';
+      commits: CommitNode[];
+      hasMore: boolean;
+      filters: LogFilters;
+      userName?: string;
+      /** 时间怎么显示：absolute 具体日期，relative "3 天前"这种 */
+      dateFormat?: 'absolute' | 'relative';
+    }
   | { type: 'loadCommitDetail'; detail: CommitDetail }
   /** 某个提交和工作区之间有差异的文件 */
   | { type: 'loadComparison'; hash: string; files: ChangedFile[] }
@@ -249,6 +264,8 @@ export type ExtensionMessage =
   | { type: 'loadBranches'; branches: BranchInfo[] }
   /** 侧边栏的分支区：分支、tag、stash，以及收藏的分支名 */
   | { type: 'loadRefs'; branches: BranchInfo[]; tags: TagInfo[]; stashes: StashInfo[]; favorites: string[] }
+  /** 工作区里有哪些仓库，当前是哪个 */
+  | { type: 'loadRepositories'; repositories: RepositoryInfo[]; active?: string }
   | { type: 'loadMergeConflict'; conflict: MergeConflict }
   /** 交互式 Rebase 编辑界面要显示的内容：可改写的提交和初始步骤，都按从旧到新排列 */
   | { type: 'loadRebasePlan'; commits: RebaseCommit[]; steps: RebaseStep[]; branch?: string }
@@ -309,6 +326,8 @@ export type WebviewMessage =
   | { type: 'cherryPick'; hashes: string[] }
   | { type: 'revert'; hash: string }
   | { type: 'historyAction'; action: HistoryAction; hashes: string[] }
+  /** 把当前仓库换成另一个 */
+  | { type: 'selectRepository'; id: string }
   /** 在交互式 Rebase 编辑界面里点了"开始" */
   | { type: 'startRebase'; steps: RebaseStep[] }
   | { type: 'showResetPicker'; hash: string }

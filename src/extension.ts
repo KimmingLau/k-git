@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { App } from './controllers/App';
 import { getBranches } from './git/branches';
+import { fetchAll } from './git/remote';
 import { Repository, RepositoryManager, toRepoPath } from './git/RepositoryManager';
 import { getConflictedFiles } from './git/status';
 import { setLocale, t } from './i18n';
@@ -57,6 +58,16 @@ export async function activate(context: vscode.ExtensionContext) {
   // 标注（Annotate）以及文件右键菜单里的命令
   const annotator = new Annotator(repos);
   context.subscriptions.push(annotator, ...registerFileCommands(app, repos, annotator));
+
+  // 定时在后台获取远程的更新（设置为 0 表示不自动获取）。失败了不打扰用户，下次再试
+  const autoFetchMinutes = host.setting('autoFetchInterval', 0);
+  if (autoFetchMinutes > 0) {
+    const timer = setInterval(async () => {
+      for (const repository of repos.all) await fetchAll(repository.git).catch(() => undefined);
+      await app.refreshAll();
+    }, autoFetchMinutes * 60_000);
+    context.subscriptions.push({ dispose: () => clearInterval(timer) });
+  }
 
   // 状态栏上显示当前分支，点击可以切换
   const branchItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);

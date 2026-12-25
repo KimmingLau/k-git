@@ -23,7 +23,9 @@ body.kg-root { background: var(--vscode-panel-background, var(--kg-surface)); --
 .log-toolbar .kg-button.is-set .codicon { color: var(--kg-accent); }
 
 /* ── 提交列表 ── */
-.commit-list { flex: 1; min-height: 0; overflow-y: auto; outline: none; }
+.commit-list { flex: 1; min-height: 0; overflow-y: auto; outline: none; container-type: inline-size; }
+/* 列表很窄时把作者一列藏起来，把地方留给提交标题 */
+@container (max-width: 460px) { .commit-author { display: none; } }
 .commit-row { gap: 6px; padding-left: 2px; }
 /* 面板窄的时候，标签和标题按各自宽度一起收缩，标签不会把标题挤没 */
 .commit-refs { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; }

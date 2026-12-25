@@ -4,7 +4,7 @@ import { t } from '../shared/i18n';
 import { CommitNode, RefLabel, HistoryAction } from '../shared/types';
 import { Chip, MenuEntry, useContextMenu } from '../shared/ui';
 import { postMessage } from '../shared/vscodeApi';
-import { formatShortTime } from './format';
+import { formatFullTime, formatRelativeTime, formatShortTime } from './format';
 import Graph, { graphWidth, laneColor } from './Graph';
 import { useStore } from './store';
 
@@ -13,7 +13,7 @@ const ROW_HEIGHT = 30;
 const REF_ICONS: Record<RefLabel['kind'], string> = { branch: 'git-branch', remote: 'cloud', tag: 'tag', head: 'target' };
 
 export default function CommitList() {
-  const { commits, hasMore, loading, loaded, selected, select } = useStore();
+  const { commits, hasMore, loading, loaded, selected, select, dateFormat } = useStore();
   /** Shift 连选的起点 */
   const [anchor, setAnchor] = useState<string>();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -160,7 +160,9 @@ export default function CommitList() {
               )}
               <span className={`kg-label${commit.isHead ? ' is-strong' : ''}`} title={commit.subject}>{commit.subject}</span>
               <span className="kg-desc commit-author" title={commit.authorEmail}>{commit.author}</span>
-              <span className="kg-desc commit-time">{formatShortTime(commit.timestamp)}</span>
+              <span className="kg-desc commit-time" title={formatFullTime(commit.timestamp)}>
+                {dateFormat === 'relative' ? formatRelativeTime(commit.timestamp) : formatShortTime(commit.timestamp)}
+              </span>
             </div>
           );
         })}

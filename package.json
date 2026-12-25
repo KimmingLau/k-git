@@ -1,8 +1,8 @@
 {
   "name": "vscode-k-git",
   "displayName": "K-Git",
-  "description": "Enhanced Git experience for VSCode – K-Git: Git Log graph, visual branch management, 3-way merge editor",
-  "version": "0.1.0",
+  "description": "IntelliJ-style Git for VSCode: commit panel with per-chunk commits, log graph, branches, 3-pane merge editor, interactive rebase, annotate",
+  "version": "0.2.0",
   "publisher": "git-plus",
   "engines": {
     "vscode": "^1.85.0"
@@ -223,6 +223,29 @@
           "enum": ["merge", "rebase"],
           "default": "merge",
           "description": "%config.updateMethod%"
+        },
+        "git-plus.autoFetchInterval": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "%config.autoFetchInterval%"
+        },
+        "git-plus.dateFormat": {
+          "type": "string",
+          "enum": ["absolute", "relative"],
+          "default": "absolute",
+          "description": "%config.dateFormat%"
+        },
+        "git-plus.commitMessage.subjectLimit": {
+          "type": "number",
+          "default": 72,
+          "minimum": 0,
+          "description": "%config.commitMessage.subjectLimit%"
+        },
+        "git-plus.commitMessage.blankLineAfterSubject": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.commitMessage.blankLineAfterSubject%"
         },
         "git-plus.protectedBranches": {
           "type": "array",

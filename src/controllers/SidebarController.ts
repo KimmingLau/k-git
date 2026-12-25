@@ -8,7 +8,7 @@ import * as operation from '../git/operation';
 import { Repository } from '../git/RepositoryManager';
 import { ChangeEntry, ChunkSelection, OperationKind, WebviewMessage } from '../git/types';
 import { t } from '../i18n';
-import { Controller } from './Controller';
+import { Cancelled, Controller } from './Controller';
 
 /** 只提交文件里一部分代码块时记下的选择 */
 interface PartialSelection {
@@ -65,6 +65,7 @@ export class SidebarController extends Controller {
     const mergeMessage = this.currentOperation === 'merge' ? await getMergeMessage(repository.gitDir) : undefined;
     this.send({ type: 'loadChanges', changes: this.entries, operation: this.currentOperation, branch, conflictLabels, mergeMessage });
     this.send({ type: 'loadRefs', ...refs });
+    this.sendRepositories();
   }
 
   /** 把提交说明框的内容换成这段文字（例如撤销提交后把它的说明放回去） */
@@ -195,6 +196,15 @@ export class SidebarController extends Controller {
     const { git } = repository;
     const { host } = this.app;
     const options = { amend: message.amend, signoff: message.signoff };
+    // 提交说明的写法不合规范时先提醒，由用户决定要不要照样提交
+    const subjectLimit = host.setting('commitMessage.subjectLimit', 72);
+    const problems = commit.findMessageProblems(message.message, subjectLimit, host.setting('commitMessage.blankLineAfterSubject', true));
+    if (problems.length > 0) {
+      const explanations = problems.map(problem => (problem === 'subjectTooLong'
+        ? t('The first line is longer than {0} characters.', subjectLimit)
+        : t('There is no blank line between the first line and the rest.')));
+      if (!await host.confirm([...explanations, t('Commit anyway?')].join(' '), t('Commit Anyway'))) throw new Cancelled();
+    }
     try {
       if (operation.getOperation(repository) === 'merge') {
         await commit.commitAll(git, message.message, options);

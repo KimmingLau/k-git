@@ -16,5 +16,9 @@
   "command.selectionHistory": "Show History for Selection",
   "command.compareWithHead": "Compare with HEAD",
   "command.compareWithBranch": "Compare with Branch or Tag…",
-  "command.rollbackFile": "Roll Back…"
+  "command.rollbackFile": "Roll Back…",
+  "config.autoFetchInterval": "Fetch all remotes in the background every this many minutes. 0 turns it off. Takes effect after reloading the window.",
+  "config.dateFormat": "How Git Log shows commit times: absolute dates, or relative (\"3 d ago\")",
+  "config.commitMessage.subjectLimit": "Warn before committing when the first line of the commit message is longer than this. 0 turns the check off.",
+  "config.commitMessage.blankLineAfterSubject": "Warn before committing when the first line of the commit message is not followed by a blank line"
 }

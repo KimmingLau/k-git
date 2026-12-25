@@ -296,4 +296,15 @@ export const zhCn: Record<string, string> = {
   'Show in Log': '在 Log 里查看',
   'This file is not in a git repository': '这个文件不在 git 仓库里',
   'current branch': '当前分支',
+  // 多仓库、设置项
+  'Commit Anyway': '仍然提交',
+  'Commit anyway?': '仍然提交吗？',
+  'Repository: {0}': '仓库：{0}',
+  'Switch Repository': '切换仓库',
+  'The first line is longer than {0} characters.': '提交说明第一行超过了 {0} 个字符。',
+  'There is no blank line between the first line and the rest.': '第一行和正文之间没有空行。',
+  'just now': '刚刚',
+  '{0} d ago': '{0} 天前',
+  '{0} h ago': '{0} 小时前',
+  '{0} min ago': '{0} 分钟前',
 };

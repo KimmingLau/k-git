@@ -3,6 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../shared/i18n';
 import { ChangeEntry, ExtensionMessage, OperationKind } from '../shared/types';
 import { Button, Checkbox, CheckState, Icon, IconButton, MenuEntry, useContextMenu } from '../shared/ui';
+import RepositorySwitcher from '../shared/RepositorySwitcher';
 import { getState, onMessage, postMessage, request, setState } from '../shared/vscodeApi';
 import { buildRows, Row } from './changeTree';
 import { useStore } from './store';
@@ -12,7 +13,7 @@ const ROW_HEIGHT = 30;
 interface SavedState { asTree: boolean; message: string }
 
 export default function CommitPanel() {
-  const { changes, operation, conflictLabels, mergeMessage, loaded } = useStore();
+  const { changes, operation, conflictLabels, mergeMessage, repositories, activeRepository, loaded } = useStore();
   const saved = useMemo(() => getState<SavedState>(), []);
   const [asTree, setAsTree] = useState(saved?.asTree ?? true);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -168,6 +169,7 @@ export default function CommitPanel() {
     <div className="commit-panel">
       <div className="kg-section-title">
         {t('Commit')}
+        <RepositorySwitcher repositories={repositories} active={activeRepository} />
         <span className="kg-spacer" />
         <IconButton icon="refresh" title={t('Refresh')} onClick={() => postMessage({ type: 'ready' })} />
         <IconButton
