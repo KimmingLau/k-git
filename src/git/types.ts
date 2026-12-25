@@ -1,32 +1,49 @@
 // 扩展和 webview 共用的类型。只在这里维护一份。
 
+/** 提交上挂的一个引用：分支、远程分支、tag，或没有指向分支的 HEAD */
+export interface RefLabel {
+  name: string;
+  kind: 'branch' | 'remote' | 'tag' | 'head';
+  /** 是不是当前所在的位置（HEAD 指向它） */
+  current: boolean;
+}
+
 export interface CommitNode {
   hash: string;
   shortHash: string;
   subject: string;
   author: string;
   authorEmail: string;
-  date: string;
-  dateRelative: string;
+  /** 提交时间，Unix 秒 */
+  timestamp: number;
   parents: string[];
-  refs: string[]; // branch/tag names
-  // Graph layout info
-  lane: number;
-  laneColor: string;
-  mergeLines: MergeLine[];
-  passThrough: Array<{ lane: number; color: string }>;
+  refs: RefLabel[];
   isHead: boolean;
+  // ── 图布局 ──
+  /** 在第几列 */
+  lane: number;
+  /** 所在分支线的颜色编号 */
+  laneColor: number;
+  /** 这个提交是不是一条线的起点（分支头）：是的话它上方没有线 */
+  startsLane: boolean;
+  mergeLines: MergeLine[];
+  /** 从这一行穿过的其他线 */
+  passThrough: Array<{ lane: number; color: number }>;
 }
 
 /** 还没有计算图布局的提交 */
-export type RawCommit = Omit<CommitNode, 'lane' | 'laneColor' | 'mergeLines' | 'passThrough'>;
+export type RawCommit = Omit<CommitNode, 'lane' | 'laneColor' | 'startsLane' | 'mergeLines' | 'passThrough'>;
 
+/**
+ * 提交所在行里的一条斜线。
+ * merge：从这个提交连向它的另一个父提交所在的列（向下）；
+ * fork：另一列的线在这个提交处汇合进来（从上方）。
+ */
 export interface MergeLine {
   fromLane: number;
   toLane: number;
-  rowIndex: number;
   type: 'merge' | 'fork';
-  color: string;
+  color: number;
 }
 
 export interface CommitDetail {
@@ -35,7 +52,8 @@ export interface CommitDetail {
   body: string;
   author: string;
   authorEmail: string;
-  date: string;
+  /** 提交时间，Unix 秒 */
+  timestamp: number;
   parents: string[];
   files: ChangedFile[];
   stats: { insertions: number; deletions: number; files: number };
@@ -112,6 +130,18 @@ export interface MergeConflict {
   raw: string; // 带冲突标记（<<<<<<< / ======= / >>>>>>>）的合并文本
 }
 
+/** Git Log 的过滤条件，都不填表示看全部 */
+export interface LogFilters {
+  branch?: string;
+  author?: string;
+  /** 提交说明里的文字，或提交 hash */
+  search?: string;
+  /** 只看这个时间之后的，例如 "7 days ago" */
+  since?: string;
+  /** 只看改过这个文件或目录的 */
+  path?: string;
+}
+
 /** 每条 webview 消息都可以附带的信息：目标仓库和请求编号 */
 export interface MessageEnvelope {
   /** 仓库标识（仓库根目录）；不传表示当前仓库 */
@@ -122,14 +152,17 @@ export interface MessageEnvelope {
 
 // 扩展 → webview
 export type ExtensionMessage =
-  | { type: 'loadCommits'; commits: CommitNode[]; totalCount: number }
+  | { type: 'loadCommits'; commits: CommitNode[]; hasMore: boolean; filters: LogFilters; userName?: string }
   | { type: 'loadCommitDetail'; detail: CommitDetail }
+  /** 某个提交和工作区之间有差异的文件 */
+  | { type: 'loadComparison'; hash: string; files: ChangedFile[] }
+  /** 让页面把一段文字写进剪贴板，并显示一句提示 */
+  | { type: 'copyText'; text: string; message: string }
   | { type: 'loadChanges'; changes: ChangeEntry[]; operation?: OperationKind; branch?: string }
   | { type: 'loadBranches'; branches: BranchInfo[] }
   | { type: 'loadMergeConflict'; conflict: MergeConflict }
   | { type: 'operationResult'; success: boolean; message: string }
   | { type: 'setLoading'; loading: boolean }
-  | { type: 'setActiveBranch'; branch: string }
   | {
       type: 'loadDiff';
       path: string;
@@ -173,10 +206,15 @@ export type WebviewMessage =
   | { type: 'pull'; branch?: string }
   | { type: 'fetch' }
   // Log
-  | { type: 'getCommits'; branch?: string; author?: string; search?: string }
+  | ({ type: 'getCommits' } & LogFilters)
+  | { type: 'loadMoreCommits' }
   | { type: 'getCommitDetail'; hash: string }
+  /** hash 可以是提交 hash，或 COMPARE:<hash> 表示该提交和工作区对比 */
   | { type: 'getFileDiff'; hash: string; path: string }
-  | { type: 'cherryPick'; hash: string }
+  | { type: 'compareWithLocal'; hash: string }
+  | { type: 'copyPatch'; hash: string }
+  /** 要 cherry-pick 的提交，按从旧到新的顺序 */
+  | { type: 'cherryPick'; hashes: string[] }
   | { type: 'revert'; hash: string }
   | { type: 'showResetPicker'; hash: string }
   | { type: 'showCreateBranchInput'; hash: string }

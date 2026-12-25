@@ -12,6 +12,9 @@ const IMAGE_TYPES: Record<string, string> = {
   '.webp': 'image/webp', '.bmp': 'image/bmp', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',
 };
 
+/** source 以它开头表示"某个提交 对比 工作区"，后面跟提交 hash */
+export const COMPARE_PREFIX = 'COMPARE:';
+
 /** diff 的左右两侧：文件内容（文件在那一侧不存在时是 undefined）和各自的版本 */
 export interface DiffSides {
   original?: Buffer;
@@ -24,7 +27,8 @@ export interface DiffSides {
 
 /**
  * 读取 diff 两侧的文件内容。
- * source 是 LOCAL（最近一次提交 对比 工作区）、UNTRACKED（未跟踪的新文件），或一个提交 hash（父提交 对比 该提交）。
+ * source 是 LOCAL（最近一次提交 对比 工作区）、UNTRACKED（未跟踪的新文件）、
+ * COMPARE:<hash>（该提交 对比 工作区），或一个提交 hash（父提交 对比 该提交）。
  * 重命名的文件要传原路径 oldPath，左侧会读原路径的内容。
  */
 export async function readDiffSides(git: GitRunner, source: string, filePath: string, oldPath?: string): Promise<DiffSides> {
@@ -35,6 +39,11 @@ export async function readDiffSides(git: GitRunner, source: string, filePath: st
   if (source === 'LOCAL') {
     const [original, modified] = await Promise.all([showFile(git, 'HEAD', oldPath ?? filePath), readWorkingFile()]);
     return { original, modified, originalRef: 'HEAD' };
+  }
+  if (source.startsWith(COMPARE_PREFIX)) {
+    const hash = source.slice(COMPARE_PREFIX.length);
+    const [original, modified] = await Promise.all([showFile(git, hash, oldPath ?? filePath), readWorkingFile()]);
+    return { original, modified, originalRef: hash.slice(0, 7) };
   }
   const parent = (await git.tryRun(['rev-parse', '--verify', '-q', `${source}^1`]))?.trim();
   const [original, modified] = await Promise.all([

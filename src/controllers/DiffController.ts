@@ -1,6 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { readDiffSides, toDiffContent } from '../git/diffContent';
+import { COMPARE_PREFIX, readDiffSides, toDiffContent } from '../git/diffContent';
 import { Repository, toRepoPath } from '../git/RepositoryManager';
 import { WebviewMessage } from '../git/types';
 import { t } from '../i18n';
@@ -83,6 +83,6 @@ function describeSource(source: string): string {
   switch (source) {
     case 'LOCAL': return t('Local changes');
     case 'UNTRACKED': return t('New file');
-    default: return source.slice(0, 7);
+    default: return source.startsWith(COMPARE_PREFIX) ? `${source.slice(COMPARE_PREFIX.length, COMPARE_PREFIX.length + 7)} ↔ ${t('Working Tree')}` : source.slice(0, 7);
   }
 }

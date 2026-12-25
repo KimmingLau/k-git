@@ -112,18 +112,6 @@
           "type": "boolean",
           "default": true,
           "description": "%config.showAllBranches%"
-        },
-        "git-plus.graphColors": {
-          "type": "array",
-          "default": [
-            "#6f9de8",
-            "#e8a36f",
-            "#6fe8a3",
-            "#e86f9d",
-            "#a36fe8",
-            "#e8e86f"
-          ],
-          "description": "%config.graphColors%"
         }
       }
     }

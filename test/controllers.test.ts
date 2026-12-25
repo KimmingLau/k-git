@@ -191,7 +191,9 @@ describe('LogController', () => {
   it('界面就绪后发送带图布局的提交列表', async () => {
     const { app, last } = await setup('branchy');
     await app.log.receive({ type: 'ready' });
-    const commits = last('log', 'loadCommits')!.commits;
+    const loaded = last('log', 'loadCommits')!;
+    const commits = loaded.commits;
+    expect(loaded).toMatchObject({ hasMore: false, filters: {}, userName: 'Test User' });
     expect(commits[0].subject).toBe('feat: version 6 (not pushed)');
     expect(commits.some(item => item.mergeLines.length > 0)).toBe(true);
     expect(last('log', 'setLoading')).toEqual({ type: 'setLoading', loading: false });
@@ -201,7 +203,7 @@ describe('LogController', () => {
     const { app, host, last } = await setup('branchy');
     await app.log.showBranch('develop');
     expect(host.revealed).toEqual([{ view: 'log', title: undefined }]);
-    expect(last('log', 'setActiveBranch')?.branch).toBe('develop');
+    expect(last('log', 'loadCommits')?.filters).toEqual({ branch: 'develop' });
     expect(last('log', 'loadCommits')!.commits[0].subject).toBe('chore: dev flag');
   });
 
@@ -223,6 +225,39 @@ describe('LogController', () => {
     expect(last('diff', 'loadDiff')).toMatchObject({ path: files[0], source: head, editable: false, selection: undefined });
     await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'next' });
     expect(last('diff', 'loadDiff')?.path).toBe(files[1]);
+  });
+});
+
+describe('LogController 过滤和比较', () => {
+  it('按条件过滤，并把当前条件回传给界面', async () => {
+    const { app, last } = await setup('branchy');
+    await app.log.receive({ type: 'getCommits', search: 'login', branch: 'main' });
+    const loaded = last('log', 'loadCommits')!;
+    expect(loaded.filters).toMatchObject({ search: 'login', branch: 'main' });
+    expect(loaded.commits.every(item => /login/i.test(item.subject))).toBe(true);
+  });
+
+  it('和工作区比较：列出有差异的文件，点开后左侧是那个提交、右侧是工作区', async () => {
+    const { app, last, repo } = await setup('dirty');
+    const head = repo.git('rev-parse', 'HEAD').trim();
+    await app.log.receive({ type: 'compareWithLocal', hash: head });
+    const comparison = last('log', 'loadComparison')!;
+    expect(comparison.files.map(file => file.path)).toContain('src/main.ts');
+    await app.log.receive({ type: 'getFileDiff', hash: `COMPARE:${head}`, path: 'src/main.ts' });
+    expect(last('diff', 'loadDiff')).toMatchObject({ originalLabel: head.slice(0, 7), modifiedLabel: 'Working Tree', editable: false });
+  });
+
+  it('复制补丁', async () => {
+    const { app, last, repo } = await setup('linear');
+    await app.log.receive({ type: 'copyPatch', hash: repo.git('rev-parse', 'HEAD').trim() });
+    expect(last('log', 'copyText')?.text).toContain('Subject: [PATCH] fix: multi line');
+  });
+
+  it('一次 cherry-pick 多个提交', async () => {
+    const { app, repo } = await setup('branchy');
+    const hashes = repo.git('rev-list', '--reverse', 'main..develop').trim().split('\n');
+    await app.log.receive({ type: 'cherryPick', hashes });
+    expect(repo.git('log', '-1', '--format=%s').trim()).toBe('chore: dev flag');
   });
 });
 

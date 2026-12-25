@@ -1,5 +1,5 @@
 import { GitRunner } from './GitRunner';
-import { ChangedFile, CommitDetail, RawCommit } from './types';
+import { ChangedFile, CommitDetail, RawCommit, RefLabel } from './types';
 
 /** 字段分隔符和记录分隔符，选用提交内容里不会出现的控制字符 */
 const FIELD = '\x1f';
@@ -14,27 +14,34 @@ export interface LogOptions {
   author?: string;
   /** 搜索词：是提交 hash 就定位到那个提交，否则按提交说明搜索 */
   search?: string;
+  /** 只看这个时间之后的提交，git 认识的写法都行，例如 "7 days ago" */
+  since?: string;
+  /** 只看改过这个文件或目录的提交 */
+  path?: string;
   maxCount: number;
   /** 没指定分支时，是否显示所有分支和 tag */
   allBranches: boolean;
 }
 
-/** 读取提交历史（不含图布局） */
-export async function getLog(git: GitRunner, options: LogOptions): Promise<RawCommit[]> {
+/** 读取提交历史（不含图布局）。hasMore 表示还有更早的提交没取 */
+export async function getLog(git: GitRunner, options: LogOptions): Promise<{ commits: RawCommit[]; hasMore: boolean }> {
   const headHash = (await git.tryRun(['rev-parse', '--verify', '-q', 'HEAD']))?.trim();
   // 新仓库还没有任何提交
-  if (!headHash) return [];
+  if (!headHash) return { commits: [], hasMore: false };
 
-  const format = `--format=${['%H', '%h', '%s', '%an', '%ae', '%ci', '%cr', '%P', '%D'].join('%x1f')}%x1e`;
-  const args = ['log', '--date-order', format];
+  const format = `--format=${['%H', '%h', '%s', '%an', '%ae', '%ct', '%P', '%D'].join('%x1f')}%x1e`;
+  const args = ['log', '--date-order', '--decorate=full', format];
 
   const searchedHash = options.search ? await resolveCommitHash(git, options.search) : undefined;
   if (searchedHash) {
     args.push('--max-count=1', searchedHash);
   } else {
-    args.push(`--max-count=${options.maxCount}`);
+    // 多取一条，用来判断后面还有没有
+    args.push(`--max-count=${options.maxCount + 1}`);
     if (options.author) args.push(`--author=${options.author}`);
-    if (options.search) args.push(`--grep=${options.search}`, '--fixed-strings', '--regexp-ignore-case');
+    if (options.search) args.push(`--grep=${options.search}`);
+    if (options.author || options.search) args.push('--fixed-strings', '--regexp-ignore-case');
+    if (options.since) args.push(`--since=${options.since}`);
     if (options.branch) {
       args.push(options.branch);
     } else if (options.allBranches) {
@@ -43,8 +50,10 @@ export async function getLog(git: GitRunner, options: LogOptions): Promise<RawCo
     }
   }
   args.push('--');
+  if (options.path) args.push(options.path);
 
-  return parseLog(await git.run(args), headHash);
+  const commits = parseLog(await git.run(args), headHash);
+  return { commits: commits.slice(0, options.maxCount), hasMore: commits.length > options.maxCount };
 }
 
 /** 搜索词如果是一个存在的提交 hash，返回完整 hash */
@@ -59,27 +68,50 @@ export function parseLog(output: string, headHash: string): RawCommit[] {
     .map(record => record.replace(/^\n/, ''))
     .filter(Boolean)
     .map(record => {
-      const [hash, shortHash, subject, author, authorEmail, date, dateRelative, parents, refs] = record.split(FIELD);
+      const [hash, shortHash, subject, author, authorEmail, timestamp, parents, decoration] = record.split(FIELD);
       return {
         hash,
         shortHash,
         subject,
         author,
         authorEmail,
-        date,
-        dateRelative,
+        timestamp: Number(timestamp),
         parents: parents ? parents.split(' ') : [],
-        refs: refs ? refs.split(',').map(ref => ref.trim()).filter(Boolean) : [],
+        refs: parseRefs(decoration ?? ''),
         isHead: hash === headHash,
       };
     });
 }
 
+/**
+ * 解析提交上挂的引用。输入是 `%D` 配合 --decorate=full 的输出，例如：
+ * "HEAD -> refs/heads/main, tag: refs/tags/v1.0, refs/remotes/origin/main"
+ */
+export function parseRefs(decoration: string): RefLabel[] {
+  const labels: RefLabel[] = [];
+  for (const part of decoration.split(',').map(text => text.trim()).filter(Boolean)) {
+    const current = part.startsWith('HEAD -> ');
+    const ref = current ? part.slice('HEAD -> '.length) : part.replace(/^tag: /, '');
+    if (ref === 'HEAD') {
+      // HEAD 没有指向任何分支
+      labels.push({ name: 'HEAD', kind: 'head', current: true });
+    } else if (ref.startsWith('refs/heads/')) {
+      labels.push({ name: ref.slice('refs/heads/'.length), kind: 'branch', current });
+    } else if (ref.startsWith('refs/remotes/')) {
+      // origin/HEAD 只是指向默认分支的别名，不显示
+      if (!ref.endsWith('/HEAD')) labels.push({ name: ref.slice('refs/remotes/'.length), kind: 'remote', current: false });
+    } else if (ref.startsWith('refs/tags/')) {
+      labels.push({ name: ref.slice('refs/tags/'.length), kind: 'tag', current: false });
+    }
+  }
+  return labels;
+}
+
 /** 读取一个提交的详情和改动文件列表。合并提交按第一个父提交对比 */
 export async function getCommitDetail(git: GitRunner, hash: string): Promise<CommitDetail> {
-  const format = `--format=${['%H', '%s', '%b', '%an', '%ae', '%ci', '%P'].join('%x1f')}`;
+  const format = `--format=${['%H', '%s', '%b', '%an', '%ae', '%ct', '%P'].join('%x1f')}`;
   const meta = await git.run(['show', '-s', format, hash, '--']);
-  const [commitHash, subject, body, author, authorEmail, date, parentsText] = meta.replace(/\n$/, '').split(FIELD);
+  const [commitHash, subject, body, author, authorEmail, timestamp, parentsText] = meta.replace(/\n$/, '').split(FIELD);
   const parents = parentsText ? parentsText.split(' ') : [];
 
   const files = await getChangedFiles(git, parents[0] ?? EMPTY_TREE, commitHash);
@@ -89,7 +121,7 @@ export async function getCommitDetail(git: GitRunner, hash: string): Promise<Com
     body: body.trimEnd(),
     author,
     authorEmail,
-    date,
+    timestamp: Number(timestamp),
     parents,
     files,
     stats: {
@@ -100,11 +132,12 @@ export async function getCommitDetail(git: GitRunner, hash: string): Promise<Com
   };
 }
 
-/** 列出两个版本之间改动的文件，带增删行数 */
-export async function getChangedFiles(git: GitRunner, from: string, to: string): Promise<ChangedFile[]> {
+/** 列出两个版本之间改动的文件，带增删行数。不传 to 表示和工作区里的文件对比 */
+export async function getChangedFiles(git: GitRunner, from: string, to?: string): Promise<ChangedFile[]> {
+  const range = to ? [from, to] : [from];
   const [nameStatus, numstat] = await Promise.all([
-    git.run(['diff', '--name-status', '-M', '-z', from, to, '--']),
-    git.run(['diff', '--numstat', '-M', '-z', from, to, '--']),
+    git.run(['diff', '--name-status', '-M', '-z', ...range, '--']),
+    git.run(['diff', '--numstat', '-M', '-z', ...range, '--']),
   ]);
   return parseChangedFiles(nameStatus, numstat);
 }
@@ -156,3 +189,12 @@ function mapStatus(code: string): ChangedFile['status'] {
   }
 }
 
+/** 把一个提交导出成补丁文本（可以用 git am 应用到别的仓库） */
+export function getPatch(git: GitRunner, hash: string): Promise<string> {
+  return git.run(['format-patch', '-1', '--stdout', hash]);
+}
+
+/** 当前用户的名字（git config user.name），没设置则返回 undefined */
+export async function getUserName(git: GitRunner): Promise<string | undefined> {
+  return (await git.tryRun(['config', 'user.name']))?.trim() || undefined;
+}

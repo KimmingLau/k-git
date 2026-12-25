@@ -108,8 +108,9 @@ export async function getMessageHistory(git: GitRunner, limit = 20): Promise<str
   return [...new Set(messages)].slice(0, limit);
 }
 
-export function cherryPick(git: GitRunner, hash: string): Promise<string> {
-  return git.write(() => git.run(['cherry-pick', hash]));
+/** 把一个或多个提交应用到当前分支，hashes 按从旧到新的顺序 */
+export function cherryPick(git: GitRunner, hashes: string[]): Promise<string> {
+  return git.write(() => git.run(['cherry-pick', ...hashes]));
 }
 
 /** 撤销一个提交的改动，结果放进暂存区，不自动提交 */

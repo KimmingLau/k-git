@@ -1,27 +1,26 @@
 import * as branches from '../git/branches';
 import * as commit from '../git/commit';
+import { COMPARE_PREFIX } from '../git/diffContent';
 import { GraphLayout } from '../git/GraphLayout';
-import { getCommitDetail, getLog } from '../git/log';
+import { getChangedFiles, getCommitDetail, getLog, getPatch, getUserName } from '../git/log';
 import { Repository } from '../git/RepositoryManager';
-import { ChangedFile, WebviewMessage } from '../git/types';
-import { Controller } from './Controller';
+import { ChangedFile, LogFilters, WebviewMessage } from '../git/types';
 import { t } from '../i18n';
-
-const DEFAULT_GRAPH_COLORS = ['#6f9de8', '#e8a36f', '#6fe8a3', '#e86f9d', '#a36fe8', '#e8e86f'];
+import { Controller } from './Controller';
 
 /** Git Log 面板的控制器 */
 export class LogController extends Controller {
-  private branch?: string;
-  private author?: string;
-  private search?: string;
-  /** 当前选中提交的改动文件，用于在 diff 里切换上一个/下一个文件 */
-  private detailHash = '';
-  private detailFiles: ChangedFile[] = [];
+  private filters: LogFilters = {};
+  /** 当前一共加载多少个提交；滚动到底时再加一页 */
+  private limit = 0;
+  /** 详情面板里正在显示的文件列表，用于在 diff 里切换上一个/下一个文件 */
+  private shownFiles: { source: string; files: ChangedFile[] } = { source: '', files: [] };
   private currentFilePath = '';
 
   /** 显示 Log 面板并只看某个分支的提交 */
   async showBranch(branch?: string): Promise<void> {
-    this.branch = branch;
+    this.filters = { branch };
+    this.limit = 0;
     await this.app.host.revealView('log');
     await this.refresh();
   }
@@ -30,18 +29,17 @@ export class LogController extends Controller {
     const repository = this.app.repos.active;
     if (!repository || !this.connected) return;
     const { host } = this.app;
+    const pageSize = host.setting('maxLogEntries', 1000);
+    if (this.limit === 0) this.limit = pageSize;
     this.send({ type: 'setLoading', loading: true });
-    this.send({ type: 'setActiveBranch', branch: this.branch ?? '' });
     try {
-      const rawCommits = await getLog(repository.git, {
-        branch: this.branch,
-        author: this.author,
-        search: this.search,
-        maxCount: host.setting('maxLogEntries', 1000),
-        allBranches: host.setting('showAllBranches', true),
-      });
-      const commits = GraphLayout.assignLanes(rawCommits, host.setting('graphColors', DEFAULT_GRAPH_COLORS));
-      this.send({ type: 'loadCommits', commits, totalCount: commits.length });
+      const [{ commits, hasMore }, branchList, userName] = await Promise.all([
+        getLog(repository.git, { ...this.filters, maxCount: this.limit, allBranches: host.setting('showAllBranches', true) }),
+        branches.getBranches(repository.git),
+        getUserName(repository.git),
+      ]);
+      this.send({ type: 'loadBranches', branches: branchList });
+      this.send({ type: 'loadCommits', commits: GraphLayout.assignLanes(commits), hasMore, filters: this.filters, userName });
     } finally {
       this.send({ type: 'setLoading', loading: false });
     }
@@ -52,20 +50,33 @@ export class LogController extends Controller {
     const { host } = this.app;
     switch (message.type) {
       case 'getCommits':
-        this.branch = message.branch;
-        this.author = message.author;
-        this.search = message.search;
+        this.filters = {
+          branch: message.branch, author: message.author, search: message.search, since: message.since, path: message.path,
+        };
+        this.limit = 0;
+        await this.refresh();
+        return;
+      case 'loadMoreCommits':
+        this.limit += host.setting('maxLogEntries', 1000);
         await this.refresh();
         return;
       case 'getCommitDetail': {
         const detail = await getCommitDetail(git, message.hash);
-        this.detailHash = detail.hash;
-        this.detailFiles = detail.files;
+        this.shownFiles = { source: detail.hash, files: detail.files };
         this.send({ type: 'loadCommitDetail', detail });
+        return;
+      }
+      case 'compareWithLocal': {
+        const files = await getChangedFiles(git, message.hash);
+        this.shownFiles = { source: `${COMPARE_PREFIX}${message.hash}`, files };
+        this.send({ type: 'loadComparison', hash: message.hash, files });
         return;
       }
       case 'getFileDiff':
         await this.openDiff(repository, message.hash, message.path);
+        return;
+      case 'copyPatch':
+        this.send({ type: 'copyText', text: await getPatch(git, message.hash), message: t('Patch copied to clipboard') });
         return;
 
       case 'checkout':
@@ -73,8 +84,10 @@ export class LogController extends Controller {
         host.info(t('Checked out {0}', shortRef(message.ref)));
         break;
       case 'cherryPick':
-        await commit.cherryPick(git, message.hash);
-        host.info(t('Cherry-picked {0}', shortRef(message.hash)));
+        await commit.cherryPick(git, message.hashes);
+        host.info(message.hashes.length === 1
+          ? t('Cherry-picked {0}', shortRef(message.hashes[0]))
+          : t('Cherry-picked {0} commits', message.hashes.length));
         break;
       case 'revert':
         await commit.revert(git, message.hash);
@@ -120,17 +133,18 @@ export class LogController extends Controller {
     await this.app.refreshAll();
   }
 
-  private async openDiff(repository: Repository, hash: string, filePath: string): Promise<void> {
+  private async openDiff(repository: Repository, source: string, filePath: string): Promise<void> {
     this.currentFilePath = filePath;
-    const oldPath = this.detailFiles.find(file => file.path === filePath)?.oldPath;
-    await this.app.diff.show(repository, hash, filePath, direction => this.navigate(repository, direction), oldPath);
+    const oldPath = this.shownFiles.files.find(file => file.path === filePath)?.oldPath;
+    await this.app.diff.show(repository, source, filePath, direction => this.navigate(repository, direction), oldPath);
   }
 
-  /** 在当前提交的改动文件之间切换上一个或下一个 */
+  /** 在详情面板列出的文件之间切换上一个或下一个 */
   private async navigate(repository: Repository, direction: 'prev' | 'next'): Promise<void> {
-    const currentPosition = this.detailFiles.findIndex(file => file.path === this.currentFilePath);
-    const next = this.detailFiles[currentPosition + (direction === 'next' ? 1 : -1)];
-    if (next) await this.openDiff(repository, this.detailHash, next.path);
+    const { source, files } = this.shownFiles;
+    const currentPosition = files.findIndex(file => file.path === this.currentFilePath);
+    const next = files[currentPosition + (direction === 'next' ? 1 : -1)];
+    if (next) await this.openDiff(repository, source, next.path);
   }
 }
 

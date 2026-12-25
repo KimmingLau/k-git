@@ -4,7 +4,6 @@
   "command.openMerge": "K-Git: Open Merge Editor",
   "command.refresh": "K-Git: Refresh",
   "command.fetchAll": "K-Git: Fetch All Remotes",
-  "config.maxLogEntries": "Maximum number of commits to show in Git Log",
-  "config.showAllBranches": "Show all branches in Git Log",
-  "config.graphColors": "Colors for branch lanes in the Git Log graph"
+  "config.maxLogEntries": "Number of commits Git Log loads at a time",
+  "config.showAllBranches": "Show all branches in Git Log"
 }

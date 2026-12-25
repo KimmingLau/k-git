@@ -81,7 +81,13 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 ### Design system — `webview-ui/src/shared/ui/`
 - `tokens.css` — design variables (`--kg-*`), all colors derived from `--vscode-*` theme variables. Shape language is "capsule": large radii, pill buttons, round checkboxes, inset rounded row selection.
 - `components.css` + `index.tsx` — `Icon` (codicons), `Button`, `IconButton`, `Checkbox` (tri-state), `Chip`, `useContextMenu`, `useDragResize`. New UI must use these and the `kg-*` classes; do not hand-roll menus, buttons or hard-coded colors.
-- `sidebar/` and `diff/` are on the design system. `log/` and `merge/` still use their old styles until their phase.
+- `sidebar/`, `diff/` and `log/` are on the design system. `merge/` still uses its old styles until its phase.
+
+### Git Log — `webview-ui/src/log/`
+- `getLog` returns `{ commits, hasMore }` with structured refs (`RefLabel`) and Unix timestamps; filters are `LogFilters` (branch, author, search text or hash, since, path).
+- `GraphLayout.assignLanes` assigns a column and a color *index* per branch line (a line keeps its color from tip to end). The webview maps indexes to `--kg-lane-N`; ref chips take the color of their commit's line.
+- Paging: the webview posts `loadMoreCommits` near the bottom; the controller raises its limit and re-sends the whole list (layout needs all rows).
+- Details panel shows the changed-file tree (`shared/fileTree.ts`) plus commit info, or a "compared with working tree" file list (`COMPARE:<hash>` diff source).
 
 ### Diff viewer — `webview-ui/src/diff/` (CodeMirror 6)
 - The controller sends both file contents (`loadDiff.content`), not a patch. `src/git/diffContent.ts` reads the two sides and classifies text / image / binary / too large.
@@ -106,4 +112,4 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - Fix a defect by first adding a failing test.
 
 ### Roadmap
-The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel), phase 3 (CodeMirror diff viewer, per-chunk commit). Not done from phase 3: ignore-whitespace toggle, "open in native diff". Next: phase 4 (log), then branches/remotes, merge editor, interactive rebase, annotate, multi-repo UI.
+The IDEA-parity plan is being implemented phase by phase on `feature/idea-parity`. Done: phase 0 (foundation), phase 1 (design system, i18n), phase 2 (commit panel), phase 3 (CodeMirror diff viewer, per-chunk commit). phase 4 (log). Not done yet: ignore-whitespace toggle and "open in native diff" (phase 3); branch tree inside the log and path-filter UI (come with phases 5 and 8). Next: phase 5 (branches, remotes, stash, tags), then merge editor, interactive rebase, annotate, multi-repo UI.

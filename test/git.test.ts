@@ -10,8 +10,6 @@ import * as remote from '../src/git/remote';
 import * as status from '../src/git/status';
 import { sharedScenario, useScenario } from './helpers';
 
-const COLORS = ['c0', 'c1', 'c2'];
-
 describe('GitRunner', () => {
   it('命令失败时抛出带 git 报错内容的 GitError', async () => {
     const { git } = sharedScenario('linear');
@@ -65,44 +63,74 @@ describe('log', () => {
 
   it('空仓库返回空列表', async () => {
     const { git } = sharedScenario('empty');
-    expect(await log.getLog(git, options)).toEqual([]);
+    expect(await log.getLog(git, options)).toEqual({ commits: [], hasMore: false });
   });
 
   it('读取所有分支的提交，带父提交和引用', async () => {
     const { git, repo } = sharedScenario('branchy');
-    const commits = await log.getLog(git, options);
+    const { commits } = await log.getLog(git, options);
     const head = repo.git('rev-parse', 'HEAD').trim();
 
     expect(commits[0].hash).toBe(head);
     expect(commits[0].isHead).toBe(true);
-    expect(commits[0].refs).toContain('HEAD -> main');
+    expect(commits[0].refs).toEqual([{ name: 'main', kind: 'branch', current: true }]);
+    expect(commits[0].timestamp).toBeGreaterThan(1_700_000_000);
     expect(commits.map(item => item.subject)).toContain('chore: dev flag');
     const mergeCommit = commits.find(item => item.subject.startsWith('Merge branch'));
     expect(mergeCommit?.parents).toHaveLength(2);
-    expect(mergeCommit?.refs).toContain('tag: v1.0.0');
+    // origin/HEAD 这种别名不算引用
+    expect(mergeCommit?.refs).toEqual([
+      { name: 'v1.0.0', kind: 'tag', current: false },
+      { name: 'origin/main', kind: 'remote', current: false },
+    ]);
     const root = commits.find(item => item.subject === 'init');
     expect(root?.parents).toEqual([]);
   });
 
   it('可以按分支、作者、提交说明过滤', async () => {
     const { git } = sharedScenario('branchy');
-    const onDevelop = await log.getLog(git, { ...options, branch: 'develop' });
+    const onDevelop = (await log.getLog(git, { ...options, branch: 'develop' })).commits;
     expect(onDevelop[0].subject).toBe('chore: dev flag');
     expect(onDevelop.map(item => item.subject)).not.toContain('feat: version 6 (not pushed)');
 
-    const byMessage = await log.getLog(git, { ...options, search: 'LOGIN' });
+    const byMessage = (await log.getLog(git, { ...options, search: 'LOGIN' })).commits;
     expect(byMessage.map(item => item.subject).sort()).toEqual([
       'feat: login', 'feat: login returns true', "Merge branch 'feature/login'",
     ].sort());
 
-    expect(await log.getLog(git, { ...options, author: 'nobody' })).toEqual([]);
+    expect((await log.getLog(git, { ...options, author: 'nobody' })).commits).toEqual([]);
+
+    const byPath = (await log.getLog(git, { ...options, path: 'src/login.ts' })).commits;
+    expect(byPath.map(item => item.subject)).toEqual(['feat: login returns true', 'feat: login']);
+
+    // 测试仓库的提交时间固定在 2026 年初，之后的时间范围里应该只有刚才那个没推送的提交之外都被排除
+    expect((await log.getLog(git, { ...options, since: '2099-01-01' })).commits).toEqual([]);
   });
 
   it('搜索词是提交 hash 时定位到那个提交', async () => {
     const { git, repo } = sharedScenario('branchy');
     const target = repo.git('rev-parse', 'develop').trim();
-    const found = await log.getLog(git, { ...options, search: target.slice(0, 8) });
+    const found = (await log.getLog(git, { ...options, search: target.slice(0, 8) })).commits;
     expect(found.map(item => item.hash)).toEqual([target]);
+  });
+
+  it('分页：只取指定条数，并报告后面还有没有', async () => {
+    const { git } = sharedScenario('linear');
+    const firstPage = await log.getLog(git, { maxCount: 2, allBranches: true });
+    expect(firstPage.commits).toHaveLength(2);
+    expect(firstPage.hasMore).toBe(true);
+    const everything = await log.getLog(git, { maxCount: 5, allBranches: true });
+    expect(everything.commits).toHaveLength(5);
+    expect(everything.hasMore).toBe(false);
+  });
+
+  it('导出补丁、和工作区比较', async () => {
+    const { git, repo } = useScenario('dirty');
+    const head = repo.git('rev-parse', 'HEAD').trim();
+    expect(await log.getPatch(git, head)).toContain('Subject: [PATCH] init');
+    const files = await log.getChangedFiles(git, head);
+    expect(files.map(file => file.path)).toContain('src/main.ts');
+    expect(files.find(file => file.path === 'was renamed.txt')).toMatchObject({ status: 'renamed', oldPath: 'will rename.txt' });
   });
 
   it('提交说明有多行时，详情里的作者、父提交、正文都正确', async () => {
@@ -147,11 +175,14 @@ describe('log', () => {
 describe('GraphLayout', () => {
   it('合并提交引出第二条线，分叉点收回', async () => {
     const { git } = sharedScenario('branchy');
-    const commits = GraphLayout.assignLanes(await log.getLog(git, { maxCount: 100, allBranches: false, branch: 'main' }), COLORS);
+    const commits = GraphLayout.assignLanes((await log.getLog(git, { maxCount: 100, allBranches: false, branch: 'main' })).commits);
     const mergeCommit = commits.find(item => item.parents.length === 2)!;
-    expect(mergeCommit.mergeLines).toEqual([
-      expect.objectContaining({ type: 'merge', fromLane: 0, toLane: 1 }),
-    ]);
+    expect(mergeCommit.mergeLines).toEqual([{ type: 'merge', fromLane: 0, toLane: 1, color: 1 }]);
+    // 分出去的那条线从头到尾是同一个颜色，主线是另一个颜色
+    const branchCommits = commits.filter(item => item.lane === 1);
+    expect(branchCommits.length).toBeGreaterThan(0);
+    expect(new Set(branchCommits.map(item => item.laneColor))).toEqual(new Set([1]));
+    expect(new Set(commits.filter(item => item.lane === 0).map(item => item.laneColor))).toEqual(new Set([0]));
     const forkPoint = commits.find(item => item.subject === 'fix: multi line')!;
     expect(forkPoint.mergeLines).toEqual([expect.objectContaining({ type: 'fork', fromLane: 1, toLane: 0 })]);
     expect(commits[commits.length - 1].lane).toBe(0);
@@ -159,11 +190,11 @@ describe('GraphLayout', () => {
 
   it('一万个提交也能很快算完', () => {
     const commits = Array.from({ length: 10000 }, (_, row) => ({
-      hash: `h${row}`, shortHash: `h${row}`, subject: '', author: '', authorEmail: '', date: '', dateRelative: '',
+      hash: `h${row}`, shortHash: `h${row}`, subject: '', author: '', authorEmail: '', timestamp: 0,
       parents: row < 9999 ? [`h${row + 1}`] : [], refs: [], isHead: row === 0,
     }));
     const startedAt = Date.now();
-    const result = GraphLayout.assignLanes(commits, COLORS);
+    const result = GraphLayout.assignLanes(commits);
     expect(Date.now() - startedAt).toBeLessThan(500);
     expect(result.every(item => item.lane === 0)).toBe(true);
   });

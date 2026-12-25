@@ -159,3 +159,6 @@ textarea.kg-input { resize: none; line-height: 1.5; display: block; }
 @media (prefers-reduced-motion: reduce) {
   .kg-root * { transition: none !important; }
 }
+
+/* 菜单项很多时（例如分支列表）在菜单内部滚动 */
+.kg-menu { max-height: calc(100vh - 16px); overflow-y: auto; }
