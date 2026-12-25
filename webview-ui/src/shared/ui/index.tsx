@@ -90,9 +90,12 @@ interface MenuState { x: number; y: number; items: MenuEntry[] }
  * 右键菜单。用法：
  *   const menu = useContextMenu();
  *   <div onContextMenu={event => menu.open(event, items)} /> ... {menu.element}
+ * 点按钮弹出的下拉菜单用 menu.openAt(按钮, items)。
  */
 export function useContextMenu(): {
   open: (event: { clientX: number; clientY: number; preventDefault: () => void }, items: MenuEntry[]) => void;
+  /** 把菜单显示在某个元素旁边：below 在它正下方，above 从它的顶边开始往上放得下就往上 */
+  openAt: (anchor: Element, items: MenuEntry[], side?: 'below' | 'above') => void;
   element: React.ReactNode;
 } {
   const [state, setState] = useState<MenuState | null>(null);
@@ -101,7 +104,11 @@ export function useContextMenu(): {
     event.preventDefault();
     setState({ x: event.clientX, y: event.clientY, items });
   }, []);
-  return { open, element: state ? <Menu {...state} onClose={close} /> : null };
+  const openAt = useCallback((anchor: Element, items: MenuEntry[], side: 'below' | 'above' = 'below') => {
+    const rect = anchor.getBoundingClientRect();
+    setState({ x: rect.left, y: side === 'below' ? rect.bottom + 4 : rect.top, items });
+  }, []);
+  return { open, openAt, element: state ? <Menu {...state} onClose={close} /> : null };
 }
 
 function Menu({ x, y, items, onClose }: MenuState & { onClose: () => void }) {

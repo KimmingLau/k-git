@@ -1,5 +1,8 @@
 /* K-Git 通用组件的样式。所有尺寸和颜色都来自 tokens.css。 */
 
+/* 每个页面都占满自己的 webview，内部各区域自己滚动 */
+html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+
 .kg-root {
   font-family: var(--vscode-font-family);
   font-size: var(--vscode-font-size, 13px);

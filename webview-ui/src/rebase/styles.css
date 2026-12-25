@@ -1,5 +1,4 @@
 /* 交互式 Rebase：工具栏 + 提交列表 + 提交说明编辑框 */
-html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 body.kg-root { background: var(--vscode-editor-background); }
 
 .rebase-app { display: flex; flex-direction: column; height: 100%; outline: none; }

@@ -84,11 +84,9 @@ export default function App() {
 
   const openActionMenu = (event: React.MouseEvent, index: number) => {
     event.stopPropagation();
-    const anchor = event.currentTarget.getBoundingClientRect();
-    const items = ACTIONS.map((item): MenuEntry => ({
+    menu.openAt(event.currentTarget, ACTIONS.map((item): MenuEntry => ({
       label: item.label(), icon: rows[index].action === item.action ? 'check' : item.icon, onSelect: () => setAction(index, item.action),
-    }));
-    menu.open({ clientX: anchor.left, clientY: anchor.bottom + 4, preventDefault: () => undefined }, items);
+    })));
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {

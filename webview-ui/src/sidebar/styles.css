@@ -1,5 +1,4 @@
 /* 侧边栏的布局。行、按钮、菜单等的外观在 shared/ui 里。 */
-html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 
 .sidebar-root { display: flex; flex-direction: column; height: 100%; }
 .commit-pane { flex-shrink: 0; min-height: 0; display: flex; flex-direction: column; }

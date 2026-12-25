@@ -1,5 +1,4 @@
 /* Diff 页面的布局，以及把 CodeMirror 的差异配色换成编辑器主题里的颜色 */
-html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 body.kg-root { background: var(--vscode-editor-background); }
 
 .diff-app { display: flex; flex-direction: column; height: 100%; }

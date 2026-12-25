@@ -1,5 +1,4 @@
 /* 合并编辑器：工具栏 + 三栏（我方 | 结果 | 对方） */
-html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 body.kg-root { background: var(--vscode-editor-background); }
 
 .merge-app {

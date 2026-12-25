@@ -22,12 +22,6 @@ export default function Toolbar() {
 
   const apply = (change: Partial<LogFilters>) => postMessage({ type: 'getCommits', ...filters, ...change });
 
-  // 把菜单显示在按钮正下方
-  const openBelow = (event: React.MouseEvent, items: MenuEntry[]) => {
-    const anchor = event.currentTarget.getBoundingClientRect();
-    menu.open({ clientX: anchor.left, clientY: anchor.bottom + 4, preventDefault: () => undefined }, items);
-  };
-
   const branchItems = (): MenuEntry[] => [
     { label: t('All Branches'), icon: filters.branch ? 'blank' : 'check', onSelect: () => apply({ branch: undefined }) },
     'separator',
@@ -78,13 +72,13 @@ export default function Toolbar() {
           <IconButton icon="close" title={t('Clear')} onClick={() => { setSearch(''); apply({ search: undefined }); }} />
         )}
       </div>
-      <Button icon="git-branch" className={filters.branch ? 'is-set' : ''} onClick={event => openBelow(event, branchItems())}>
+      <Button icon="git-branch" className={filters.branch ? 'is-set' : ''} onClick={event => menu.openAt(event.currentTarget, branchItems())}>
         {filters.branch ?? t('Branch')}
       </Button>
-      <Button icon="account" className={filters.author ? 'is-set' : ''} onClick={event => openBelow(event, userItems())}>
+      <Button icon="account" className={filters.author ? 'is-set' : ''} onClick={event => menu.openAt(event.currentTarget, userItems())}>
         {filters.author ?? t('User')}
       </Button>
-      <Button icon="calendar" className={filters.since ? 'is-set' : ''} onClick={event => openBelow(event, dateItems())}>
+      <Button icon="calendar" className={filters.since ? 'is-set' : ''} onClick={event => menu.openAt(event.currentTarget, dateItems())}>
         {dateLabel ?? t('Date')}
       </Button>
       {filters.path && (

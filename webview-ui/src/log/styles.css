@@ -1,5 +1,4 @@
 /* Git Log 面板的布局。行、按钮、菜单、图线的外观在 shared/ui 里。 */
-html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 body.kg-root { background: var(--vscode-panel-background, var(--kg-surface)); --kg-surface: var(--vscode-panel-background, var(--vscode-sideBar-background)); }
 
 .log-root { display: flex; height: 100%; position: relative; }

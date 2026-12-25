@@ -337,25 +337,23 @@ function CommitBox({ includedCount, operation, mergeMessage }: { includedCount: 
   };
 
   const showHistory = (event: React.MouseEvent) => {
-    const anchor = event.currentTarget.getBoundingClientRect();
-    const position = { clientX: anchor.left, clientY: anchor.top, preventDefault: () => undefined };
+    const anchor = event.currentTarget;
     const unsubscribe = onMessage(reply => {
       if (reply.type !== 'loadMessageHistory') return;
       unsubscribe();
-      menu.open(position, reply.messages.length === 0
+      menu.openAt(anchor, reply.messages.length === 0
         ? [{ label: t('No previous commit messages'), disabled: true, onSelect: () => undefined }]
-        : reply.messages.map(text => ({ label: text.split('\n')[0], onSelect: () => updateMessage(text) })));
+        : reply.messages.map(text => ({ label: text.split('\n')[0], onSelect: () => updateMessage(text) })), 'above');
     });
     postMessage({ type: 'getMessageHistory' });
   };
 
   const showOptions = (event: React.MouseEvent) => {
-    const anchor = event.currentTarget.getBoundingClientRect();
-    menu.open({ clientX: anchor.left, clientY: anchor.top, preventDefault: () => undefined }, [
+    menu.openAt(event.currentTarget, [
       { label: t('Sign-off Commit'), icon: signoff ? 'check' : 'blank', onSelect: () => setSignoff(!signoff) },
       'separator',
       { label: t('Stash Changes…'), icon: 'archive', onSelect: () => postMessage({ type: 'repoAction', action: 'stash' }) },
-    ]);
+    ], 'above');
   };
 
   // 变基、cherry-pick、revert 停下来时，下一步是"继续"而不是提交

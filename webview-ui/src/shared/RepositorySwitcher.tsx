@@ -14,13 +14,11 @@ export default function RepositorySwitcher({ repositories, active }: { repositor
   const current = repositories.find(repository => repository.id === active);
 
   const open = (event: React.MouseEvent) => {
-    const anchor = event.currentTarget.getBoundingClientRect();
-    const items = repositories.map((repository): MenuEntry => ({
+    menu.openAt(event.currentTarget, repositories.map((repository): MenuEntry => ({
       label: repository.name,
       icon: repository.id === active ? 'check' : 'repo',
       onSelect: () => postMessage({ type: 'selectRepository', id: repository.id }),
-    }));
-    menu.open({ clientX: anchor.left, clientY: anchor.bottom + 4, preventDefault: () => undefined }, items);
+    })));
   };
 
   return (
