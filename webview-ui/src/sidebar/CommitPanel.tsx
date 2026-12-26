@@ -1,14 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../shared/i18n';
 import { ChangeEntry, ExtensionMessage, OperationKind } from '../shared/types';
-import { Button, Checkbox, CheckState, Icon, IconButton, MenuEntry, useContextMenu } from '../shared/ui';
+import { Button, Checkbox, CheckState, Icon, IconButton, MenuEntry, useContextMenu, useRowVirtualizer } from '../shared/ui';
 import RepositorySwitcher from '../shared/RepositorySwitcher';
 import { getState, onMessage, postMessage, request, setState } from '../shared/vscodeApi';
 import { buildRows, Row } from './changeTree';
 import { useStore } from './store';
-
-const ROW_HEIGHT = 30;
 
 interface SavedState { asTree: boolean; message: string }
 
@@ -39,12 +36,7 @@ export default function CommitPanel() {
   }, [changes]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 12,
-  });
+  const virtualizer = useRowVirtualizer({ count: rows.length, scrollRef, overscan: 12 });
 
   const checkStateOf = (paths: string[]): CheckState => {
     // 只提交了文件里一部分代码块的文件，自己就是半选状态

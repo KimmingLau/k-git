@@ -22,4 +22,9 @@ export class App {
   async refreshAll(): Promise<void> {
     await Promise.all([this.sidebar.refresh(), this.log.refresh(), this.diff.refresh()]);
   }
+
+  /** 界面风格设置改了之后，让所有打开着的界面换过去 */
+  applyUiStyle(): void {
+    for (const controller of [this.sidebar, this.log, this.diff, this.merge, this.rebase]) controller.applyUiStyle();
+  }
 }

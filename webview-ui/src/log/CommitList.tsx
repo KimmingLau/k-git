@@ -1,14 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../shared/i18n';
 import { CommitNode, RefLabel, HistoryAction } from '../shared/types';
-import { Chip, MenuEntry, useContextMenu } from '../shared/ui';
+import { Chip, MenuEntry, useContextMenu, useRowVirtualizer } from '../shared/ui';
 import { postMessage } from '../shared/vscodeApi';
 import { formatFullTime, formatRelativeTime, formatShortTime } from './format';
 import Graph, { graphWidth, laneColor } from './Graph';
 import { useStore } from './store';
-
-const ROW_HEIGHT = 30;
 
 const REF_ICONS: Record<RefLabel['kind'], string> = { branch: 'git-branch', remote: 'cloud', tag: 'tag', head: 'target' };
 
@@ -21,12 +18,7 @@ export default function CommitList() {
   const width = useMemo(() => graphWidth(commits), [commits]);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
-  const virtualizer = useVirtualizer({
-    count: commits.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 15,
-  });
+  const virtualizer = useRowVirtualizer({ count: commits.length, scrollRef, overscan: 15 });
   const items = virtualizer.getVirtualItems();
 
   // 滚到接近底部时加载下一页
@@ -143,7 +135,7 @@ export default function CommitList() {
               onClick={event => onClick(event, commit)}
               onContextMenu={event => onContextMenu(event, commit)}
             >
-              <Graph commit={commit} width={width} height={ROW_HEIGHT} isFirst={item.index === 0} />
+              <Graph commit={commit} width={width} height={item.size} isFirst={item.index === 0} />
               {commit.refs.length > 0 && (
                 <span className="commit-refs">
                   {commit.refs.map(ref => (

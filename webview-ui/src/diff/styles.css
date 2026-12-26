@@ -55,7 +55,7 @@ body.kg-root { background: var(--vscode-editor-background); }
 }
 .kg-revert-chunk {
   display: grid; place-items: center; width: 20px; height: 20px; padding: 0; margin: 0 2px;
-  border: 0; border-radius: 999px; background: transparent; color: var(--kg-muted); cursor: pointer;
+  border: 0; border-radius: var(--kg-button-radius); background: transparent; color: var(--kg-muted); cursor: pointer;
   font-size: 14px !important;
   transition: background var(--kg-ease), color var(--kg-ease);
 }
@@ -72,7 +72,7 @@ body.kg-root { background: var(--vscode-editor-background); }
 /* 折叠起来的未改动代码 */
 .diff-editor .cm-collapsedLines {
   margin: 2px 8px; padding: 2px 12px;
-  border-radius: 999px; background: var(--kg-hover) !important; color: var(--kg-muted) !important;
+  border-radius: var(--kg-button-radius); background: var(--kg-hover) !important; color: var(--kg-muted) !important;
   font-family: var(--vscode-font-family); font-size: 12px; text-align: center; cursor: pointer;
 }
 .diff-editor .cm-collapsedLines:hover { background: var(--kg-accent-soft) !important; color: var(--kg-fg) !important; }

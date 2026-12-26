@@ -1,13 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import { buildFileTree } from '../shared/fileTree';
 import { t } from '../shared/i18n';
 import { BranchAction, BranchInfo, StashInfo, TagInfo } from '../shared/types';
-import { Icon, IconButton, MenuEntry, useContextMenu } from '../shared/ui';
+import { Icon, IconButton, MenuEntry, useContextMenu, useRowVirtualizer } from '../shared/ui';
 import { postMessage } from '../shared/vscodeApi';
 import { useStore } from './store';
-
-const ROW_HEIGHT = 30;
 
 type GroupId = 'favorites' | 'local' | 'remote' | 'tags' | 'stashes';
 
@@ -68,12 +65,7 @@ export default function BranchSection() {
   }, [branches, tags, stashes, favorites, search, collapsed]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 12,
-  });
+  const virtualizer = useRowVirtualizer({ count: rows.length, scrollRef, overscan: 12 });
 
   const toggle = (id: string) => setCollapsed(previous => {
     const next = new Set(previous);

@@ -235,6 +235,9 @@ export interface MessageEnvelope {
   requestId?: number;
 }
 
+/** 界面风格：rounded 圆润（默认，小圆角、更紧凑），capsule 胶囊（更圆更松） */
+export type UiStyle = 'rounded' | 'capsule';
+
 // 扩展 → webview
 export type ExtensionMessage =
   | {
@@ -273,6 +276,8 @@ export type ExtensionMessage =
   | { type: 'setCommitMessage'; message: string }
   | { type: 'operationResult'; success: boolean; message: string }
   | { type: 'setLoading'; loading: boolean }
+  /** 用户改了界面风格设置，页面立刻换过去 */
+  | { type: 'setUiStyle'; style: UiStyle }
   | {
       type: 'loadDiff';
       path: string;

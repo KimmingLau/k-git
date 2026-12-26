@@ -32,7 +32,8 @@ class FakeHost implements Host {
   }
   withProgress<T>(_title: string, task: () => Promise<T>) { return task(); }
   async openFile(filePath: string, line?: number) { this.opened.push({ path: filePath, line }); }
-  setting<T>(_key: string, fallback: T) { return fallback; }
+  settings: Record<string, unknown> = {};
+  setting<T>(key: string, fallback: T) { return (this.settings[key] as T | undefined) ?? fallback; }
   private readonly state = new Map<string, unknown>();
   getState<T>(key: string, fallback: T) { return (this.state.get(key) as T | undefined) ?? fallback; }
   setState(key: string, value: unknown) { this.state.set(key, value); }
@@ -90,6 +91,25 @@ describe('RepositoryManager', () => {
     const repos = new RepositoryManager();
     await repos.discover([path.parse(process.cwd()).root]);
     expect(repos.active).toBeUndefined();
+  });
+});
+
+describe('界面风格', () => {
+  it('没有设置过时是圆润风；改了设置后通知所有打开着的界面', async () => {
+    const { app, host, received, last } = await setup('linear');
+    expect(app.sidebar.uiStyle).toBe('rounded');
+
+    host.settings.uiStyle = 'capsule';
+    app.applyUiStyle();
+    for (const view of Object.keys(received) as Array<keyof typeof received>) {
+      expect(last(view, 'setUiStyle')?.style).toBe('capsule');
+    }
+  });
+
+  it('设置里写了不认识的值时按圆润风显示', async () => {
+    const { app, host } = await setup('linear');
+    host.settings.uiStyle = '"><script>';
+    expect(app.sidebar.uiStyle).toBe('rounded');
   });
 });
 

@@ -32,18 +32,33 @@
   --kg-lane-5: #8f7ee6;
   --kg-lane-6: #c2a633;
 
-  /* ── 形状和尺寸（胶囊风格：大圆角，按钮和勾选框是整颗胶囊） ── */
+  /* ── 形状和尺寸（默认的圆润风：小圆角，行紧凑，按钮和勾选框是圆角方形） ── */
+  --kg-row-height: 26px;
+  --kg-row-radius: 6px;
+  --kg-row-inset: 6px;
+  --kg-control-radius: 7px;
+  --kg-button-radius: 7px;
+  --kg-popup-radius: 10px;
+  --kg-chip-radius: 999px;
+  --kg-check-radius: 5px;
+  --kg-control-height: 28px;
+  --kg-gap: 6px;
+  --kg-panel-pad: 8px;
+  --kg-graph-stroke: 2px;
+  --kg-ease: 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* 胶囊风：圆角更大，行更宽松，按钮和勾选框是整颗胶囊。由设置 git-plus.uiStyle 选用 */
+[data-style='capsule'] {
   --kg-row-height: 30px;
   --kg-row-radius: 10px;
   --kg-row-inset: 8px;
   --kg-control-radius: 12px;
   --kg-button-radius: 999px;
   --kg-popup-radius: 14px;
-  --kg-chip-radius: 999px;
   --kg-check-radius: 999px;
   --kg-control-height: 30px;
   --kg-gap: 8px;
   --kg-panel-pad: 10px;
   --kg-graph-stroke: 2.5px;
-  --kg-ease: 120ms cubic-bezier(0.2, 0, 0, 1);
 }

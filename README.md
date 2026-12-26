@@ -23,6 +23,7 @@ VS Code / Cursor 扩展：把 IntelliJ IDEA 的 Git 使用体验带到编辑器�
 
 | 设置 | 默认值 | 说明 |
 |---|---|---|
+| `git-plus.uiStyle` | rounded | 界面风格：rounded 圆润（小圆角、圆角方形按钮、行距紧凑），capsule 胶囊（大圆角、胶囊形按钮、行距宽松）。改了立即生效 |
 | `git-plus.maxLogEntries` | 1000 | Git Log 每次加载多少个提交 |
 | `git-plus.showAllBranches` | true | Git Log 是否显示所有分支 |
 | `git-plus.dateFormat` | absolute | Git Log 的时间显示成具体日期，还是"3 天前"这种（relative） |

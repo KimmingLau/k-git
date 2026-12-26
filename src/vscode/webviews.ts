@@ -13,7 +13,7 @@ export function connectWebview(
   controller: Controller,
 ): vscode.Disposable {
   webview.options = { enableScripts: true, localResourceRoots: [extensionUri] };
-  webview.html = getWebviewContent(webview, extensionUri, appName, vscode.env.language);
+  webview.html = getWebviewContent(webview, extensionUri, appName, vscode.env.language, controller.uiStyle);
   controller.connect(message => { void webview.postMessage(message); });
   return webview.onDidReceiveMessage(message => controller.receive(message));
 }

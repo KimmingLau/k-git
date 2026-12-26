@@ -18,7 +18,7 @@ body.kg-root { background: var(--vscode-editor-background); }
 .merge-toolbar .kg-icon-button:disabled, .merge-pane-header .kg-icon-button:disabled { opacity: 0.4; cursor: default; }
 .merge-summary {
   display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; padding: 0 10px; height: 22px;
-  border-radius: 999px; font-weight: 600;
+  border-radius: var(--kg-chip-radius); font-weight: 600;
   color: color-mix(in srgb, var(--merge-resolved) 70%, var(--kg-fg));
   background: color-mix(in srgb, var(--merge-resolved) 16%, transparent);
 }
@@ -59,7 +59,7 @@ body.kg-root { background: var(--vscode-editor-background); }
 .kg-merge-actions { display: inline-flex; align-items: center; gap: 1px; }
 .kg-merge-action {
   display: grid; place-items: center; width: 18px; height: 18px;
-  border-radius: 999px; color: var(--kg-muted); cursor: pointer; font-size: 13px !important;
+  border-radius: var(--kg-button-radius); color: var(--kg-muted); cursor: pointer; font-size: 13px !important;
   transition: background var(--kg-ease), color var(--kg-ease);
 }
 .kg-merge-action:hover { background: var(--kg-hover); color: var(--kg-fg); }

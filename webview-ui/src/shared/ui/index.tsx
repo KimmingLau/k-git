@@ -3,6 +3,8 @@ import '@vscode/codicons/dist/codicon.css';
 import './tokens.css';
 import './components.css';
 
+export { useRowVirtualizer } from './uiStyle';
+
 // 所有页面的根元素都用同一套基础样式
 document.body.classList.add('kg-root');
 

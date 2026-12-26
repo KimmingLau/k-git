@@ -81,7 +81,7 @@ Five React apps, each with its own `index.html`, built into `dist/webview/src/<n
 State is managed with **Zustand**. Large commit lists use **@tanstack/react-virtual**.
 
 ### Design system — `webview-ui/src/shared/ui/`
-- `tokens.css` — design variables (`--kg-*`), all colors derived from `--vscode-*` theme variables. Shape language is "capsule": large radii, pill buttons, round checkboxes, inset rounded row selection.
+- `tokens.css` — design variables (`--kg-*`), all colors derived from `--vscode-*` theme variables. Two shape styles, chosen by the `uiStyle` setting: `rounded` (default, in `:root`: small radii, tighter rows) and `capsule` (`[data-style='capsule']`: large radii, pill buttons, round checkboxes). `webviewHelper` writes the style to `<html data-style>`; when the setting changes, `App.applyUiStyle` sends `setUiStyle` to every open webview. Never hard-code radii or row heights: use the variables, and `useRowVirtualizer` (`ui/uiStyle.ts`) for long lists.
 - `components.css` + `index.tsx` — `Icon` (codicons), `Button`, `IconButton`, `Checkbox` (tri-state), `Chip`, `useContextMenu`, `useDragResize`. New UI must use these and the `kg-*` classes; do not hand-roll menus, buttons or hard-coded colors.
 - All four apps are on the design system.
 
@@ -120,7 +120,7 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 ### Multiple repositories and settings
 - Every controller works on `repos.active`. Sidebar and log send `loadRepositories`; when there is more than one, `shared/RepositorySwitcher.tsx` shows a switch button, and `selectRepository` (handled in the `Controller` base class) changes the active repository and refreshes everything. File commands switch to the repository that contains the file.
 - Throw `Cancelled` (from `Controller.ts`) when the user declines a confirmation and the webview must know the request did not happen (the commit box keeps its text); it is reported as a failed request without an error popup.
-- Settings (`package.json` → `host.setting`): `maxLogEntries`, `showAllBranches`, `dateFormat`, `updateMethod`, `protectedBranches`, `autoFetchInterval`, `commitMessage.subjectLimit`, `commitMessage.blankLineAfterSubject`.
+- Settings (`package.json` → `host.setting`): `uiStyle`, `maxLogEntries`, `showAllBranches`, `dateFormat`, `updateMethod`, `protectedBranches`, `autoFetchInterval`, `commitMessage.subjectLimit`, `commitMessage.blankLineAfterSubject`.
 
 ### i18n
 - Source strings are English: `t('Merged {0}', name)` from `src/i18n.ts` (webview: `shared/i18n.ts`). Chinese lives in `src/i18n.zh-cn.ts`, keyed by the English text.

@@ -208,6 +208,13 @@
     "configuration": {
       "title": "K-Git",
       "properties": {
+        "git-plus.uiStyle": {
+          "type": "string",
+          "enum": ["rounded", "capsule"],
+          "enumDescriptions": ["%config.uiStyle.rounded%", "%config.uiStyle.capsule%"],
+          "default": "rounded",
+          "description": "%config.uiStyle%"
+        },
         "git-plus.maxLogEntries": {
           "type": "number",
           "default": 1000,

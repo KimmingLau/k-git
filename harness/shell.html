@@ -71,6 +71,7 @@
     <button id="reset">重建仓库</button>
     <button id="toggle-theme">切换深浅色</button>
     <button id="toggle-locale">中 / En</button>
+    <button id="toggle-style">圆润 / 胶囊</button>
     <span id="progress"></span>
     <span id="repo-path"></span>
   </div>
@@ -226,6 +227,8 @@
     await fetch(`/locale?value=${info.locale === 'en' ? 'zh-cn' : 'en'}`, { method: 'POST' });
     location.reload();
   };
+
+  byId('toggle-style').onclick = () => fetch('/style', { method: 'POST' });
 
   byId('theme').href = `/theme.css?theme=${theme}`;
   mountFixed('sidebar');

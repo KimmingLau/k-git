@@ -53,6 +53,9 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('git-plus.switchBranch', () => switchBranch(app, repos)),
     vscode.workspace.onDidSaveTextDocument(document => app.diff.onFileSaved(document.uri.fsPath)),
     vscode.workspace.onDidOpenTextDocument(document => offerMergeEditor(document, repos)),
+    vscode.workspace.onDidChangeConfiguration(event => {
+      if (event.affectsConfiguration('git-plus.uiStyle')) app.applyUiStyle();
+    }),
   );
 
   // 标注（Annotate）以及文件右键菜单里的命令

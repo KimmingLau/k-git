@@ -12,6 +12,7 @@ import { App } from '../src/controllers/App';
 import { Controller } from '../src/controllers/Controller';
 import { Host, InputOptions, PickItem, ViewName } from '../src/controllers/host';
 import { RepositoryManager } from '../src/git/RepositoryManager';
+import { UiStyle } from '../src/git/types';
 import { setLocale } from '../src/i18n';
 import { themeCss } from './themes';
 
@@ -22,6 +23,8 @@ const port = Number(process.argv[3] ?? 5199);
 /** 界面语言，可在页面上切换 */
 let locale = 'zh-cn';
 setLocale(locale);
+/** 界面风格，可在页面上切换 */
+let uiStyle: UiStyle = 'rounded';
 
 type Channel = ViewName | 'shell';
 
@@ -74,8 +77,8 @@ class HarnessHost implements Host {
     broadcast('shell', { kind: 'toast', level: 'info', message: `打开文件 ${absolutePath}${line ? `:${line}` : ''}` });
   }
 
-  setting<T>(_key: string, fallback: T): T {
-    return fallback;
+  setting<T>(key: string, fallback: T): T {
+    return key === 'uiStyle' ? uiStyle as T : fallback;
   }
 
   getState<T>(key: string, fallback: T): T {
@@ -180,7 +183,7 @@ const server = http.createServer(async (request, response) => {
       const view = url.pathname.slice('/view/'.length) as ViewName;
       const theme = url.searchParams.get('theme') ?? 'dark';
       const html = fs.readFileSync(path.join(webviewDist, 'src', view, 'index.html'), 'utf8')
-        .replace(/<html lang="[^"]*">/, `<html lang="${locale}">`)
+        .replace(/<html lang="[^"]*">/, `<html lang="${locale}" data-style="${uiStyle}">`)
         .replace('<head>', `<head><link rel="stylesheet" href="/theme.css?theme=${theme}">${bridgeScript(view)}`);
       send(200, html, contentTypes['.html']);
     } else if (url.pathname.startsWith('/assets/')) {
@@ -211,6 +214,10 @@ const server = http.createServer(async (request, response) => {
       locale = url.searchParams.get('value') === 'en' ? 'en' : 'zh-cn';
       setLocale(locale);
       send(200, locale);
+    } else if (url.pathname === '/style' && request.method === 'POST') {
+      uiStyle = uiStyle === 'capsule' ? 'rounded' : 'capsule';
+      app.applyUiStyle();
+      send(200, uiStyle);
     } else if (url.pathname === '/info') {
       send(200, JSON.stringify({ scenarios: Object.keys(scenarios), repo: repos.active?.root, locale }), 'application/json');
     } else {

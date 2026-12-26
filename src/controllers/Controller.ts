@@ -1,5 +1,5 @@
 import { Repository } from '../git/RepositoryManager';
-import { ExtensionMessage, MessageEnvelope, WebviewMessage } from '../git/types';
+import { ExtensionMessage, MessageEnvelope, UiStyle, WebviewMessage } from '../git/types';
 import type { App } from './App';
 
 /** 用户在确认框里点了取消：不算出错，不弹提示，但要让界面知道这次操作没有做 */
@@ -23,6 +23,16 @@ export abstract class Controller {
 
   get connected(): boolean {
     return this.sink !== undefined;
+  }
+
+  /** 设置里选的界面风格；写了不认识的值时用默认的圆润风 */
+  get uiStyle(): UiStyle {
+    return this.app.host.setting<string>('uiStyle', 'rounded') === 'capsule' ? 'capsule' : 'rounded';
+  }
+
+  /** 让界面换成设置里选的风格 */
+  applyUiStyle(): void {
+    this.send({ type: 'setUiStyle', style: this.uiStyle });
   }
 
   /** 处理界面发来的一条消息；出错时统一提示，并告知界面这次请求失败了 */
