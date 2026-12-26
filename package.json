@@ -101,6 +101,11 @@
           "id": "git-plus-log",
           "title": "Git Log",
           "icon": "media/git-plus.svg"
+        },
+        {
+          "id": "git-plus-scm",
+          "title": "%panel.sourceControl%",
+          "icon": "$(source-control)"
         }
       ]
     },

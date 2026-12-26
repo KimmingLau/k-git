@@ -19,6 +19,11 @@ VS Code / Cursor 扩展：把 IntelliJ IDEA 的 Git 使用体验带到编辑器�
 
 入口：活动栏的 K-Git 图标（提交面板和分支）、底部面板的 Git Log、编辑器和资源管理器右键菜单里的 K-Git 子菜单。
 
+安装后第一次打开 Git 项目时，K-Git 会把编辑器自带的“源代码管理”（包括 GitLens 等扩展放在里面的视图）移到底部面板，左侧只留 K-Git 一个 Git 入口。只做一次。
+
+- Cursor 默认不固定扩展的图标：右键 K-Git 图标，选择“Keep 'K-Git'”。
+- 想恢复原样：在命令面板运行 `View: Reset View Locations`（重置视图位置）。所有手动移动过的视图都会一起还原。
+
 ## 设置项
 
 | 设置 | 默认值 | 说明 |

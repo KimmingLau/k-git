@@ -7,6 +7,7 @@ import { getConflictedFiles } from './git/status';
 import { setLocale, t } from './i18n';
 import { Annotator } from './vscode/annotate';
 import { registerFileCommands } from './vscode/fileCommands';
+import { replaceSourceControl } from './vscode/replaceSourceControl';
 import { LOG_VIEW_ID, SIDEBAR_VIEW_ID, VscodeHost } from './vscode/VscodeHost';
 import { ControllerViewProvider } from './vscode/webviews';
 
@@ -85,6 +86,12 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(headWatcher);
   }
   updateBranchItem();
+
+  // 不等它完成：在 Cursor 里可能要等一会儿
+  void replaceSourceControl(context.globalState, async () => {
+    await host.revealView('log');
+    await host.revealView('sidebar');
+  });
 
   console.log('K-Git: activated');
 }

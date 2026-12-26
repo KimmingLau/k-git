@@ -1,4 +1,5 @@
 {
+  "panel.sourceControl": "源代码管理",
   "command.showLog": "K-Git: 显示 Git Log",
   "command.openCommit": "K-Git: 打开提交面板",
   "command.openMerge": "K-Git: 打开合并编辑器",

@@ -1,4 +1,5 @@
 {
+  "panel.sourceControl": "Source Control",
   "command.showLog": "K-Git: Show Git Log",
   "command.openCommit": "K-Git: Open Commit Panel",
   "command.openMerge": "K-Git: Open Merge Editor",

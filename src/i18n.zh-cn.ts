@@ -307,4 +307,7 @@ export const zhCn: Record<string, string> = {
   '{0} d ago': '{0} 天前',
   '{0} h ago': '{0} 小时前',
   '{0} min ago': '{0} 分钟前',
+  // 首次启动时收起源代码管理
+  'Source Control moved to the bottom panel. To keep K-Git in the side bar, right-click its icon and choose "Keep \'K-Git\'".': '源代码管理已移到底部面板。想让 K-Git 一直留在侧边栏，请右键它的图标，选择“保留 K-Git”（英文菜单是 Keep \'K-Git\'）。',
+  'Source Control moved to the bottom panel. Use the K-Git icon in the side bar instead.': '源代码管理已移到底部面板，请改用侧边栏的 K-Git 图标。',
 };
