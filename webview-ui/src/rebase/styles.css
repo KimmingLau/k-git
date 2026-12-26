@@ -1,7 +1,8 @@
 /* 交互式 Rebase：工具栏 + 提交列表 + 提交说明编辑框 */
 body.kg-root { background: var(--vscode-editor-background); }
 
-.rebase-app { display: flex; flex-direction: column; height: 100%; outline: none; }
+/* 窗口矮到工具栏、列表、说明框放不下时，整页出现滚动条，不让说明框跑到窗口外面 */
+.rebase-app { display: flex; flex-direction: column; height: 100%; outline: none; overflow-y: auto; }
 .rebase-notice { padding: 40px 20px; text-align: center; color: var(--kg-muted); }
 
 .rebase-toolbar {
@@ -20,9 +21,11 @@ body.kg-root { background: var(--vscode-editor-background); }
 }
 .rebase-problem .codicon { color: inherit; }
 
-.rebase-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; container-type: inline-size; }
-/* 列表很窄时把作者一列藏起来，把地方留给提交标题 */
+/* 列表至少留两行的高度 */
+.rebase-list { flex: 1; min-height: 76px; overflow-y: auto; padding: 6px 0; container-type: inline-size; }
+/* 列表变窄时依次把作者、时间和提交号藏起来，把地方留给提交标题 */
 @container (max-width: 560px) { .rebase-author { display: none; } }
+@container (max-width: 440px) { .rebase-time, .rebase-hash { display: none; } }
 .rebase-hint { padding: 0 14px 4px; color: var(--kg-muted); font-size: 0.92em; }
 .rebase-row { gap: 8px; cursor: default; }
 .rebase-row .kg-label { flex: 1; }

@@ -1,9 +1,9 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { getChunks, goToNextChunk, goToPreviousChunk, MergeView, unifiedMergeView } from '@codemirror/merge';
-import { Annotation, Compartment, EditorState, Extension, StateEffect, StateField, Text } from '@codemirror/state';
+import { getChunks, MergeView, unifiedMergeView } from '@codemirror/merge';
+import { Annotation, Compartment, EditorSelection, EditorState, Extension, StateEffect, StateField, Text } from '@codemirror/state';
 import { drawSelection, EditorView, gutter, GutterMarker, highlightSpecialChars, keymap, lineNumbers } from '@codemirror/view';
-import { ChunkSelection } from '../shared/types';
-import { applySelection, ChunkInfo, describeChunks, toText } from './chunks';
+import { ChunkSelection, DiffLanding } from '../shared/types';
+import { adjacentChunkStart, applySelection, ChunkInfo, describeChunks, toText } from './chunks';
 import { loadLanguage, syntaxColors } from './languages';
 
 export interface DiffViewOptions {
@@ -29,8 +29,10 @@ export interface DiffViewOptions {
 
 export interface DiffView {
   destroy: () => void;
-  next: () => void;
-  previous: () => void;
+  /** 跳到上一处或下一处改动；已经到头时不动，返回 false */
+  move: (direction: 'prev' | 'next') => boolean;
+  /** 停在第一处或最后一处改动 */
+  land: (landing: DiffLanding) => void;
   /** 从外部更新勾选情况（例如在提交面板里勾了整个文件） */
   setSelection: (selection: ChunkSelection) => void;
   /** 文件在磁盘上变了，把右侧内容换成新的 */
@@ -158,7 +160,7 @@ export function createDiffView(options: DiffViewOptions): DiffView {
   const currentChunk = (state: EditorState): number => {
     const head = state.selection.main.head;
     const infos = chunkInfos(state);
-    const position = infos.findIndex(info => info.chunk.toB > head);
+    const position = infos.findIndex(info => info.chunk.toB >= head);
     return infos.length === 0 ? 0 : (position < 0 ? infos.length : position + 1);
   };
 
@@ -242,10 +244,26 @@ export function createDiffView(options: DiffViewOptions): DiffView {
   });
   options.onPositionChange(currentChunk(view.state), chunkInfos(view.state).length);
 
+  /** 把光标放到一处改动的开头，并滚动到能看见它 */
+  const goTo = (start: number) => {
+    view.dispatch({ selection: EditorSelection.cursor(start), effects: EditorView.scrollIntoView(start, { y: 'center' }) });
+    view.focus();
+  };
+
   return {
     destroy: () => (mergeView ?? view).destroy(),
-    next: () => { goToNextChunk(view); view.focus(); },
-    previous: () => { goToPreviousChunk(view); view.focus(); },
+    move: direction => {
+      const chunks = getChunks(view.state)?.chunks ?? [];
+      const start = adjacentChunkStart(chunks, view.state.selection.main.head, view.state.doc.length, direction);
+      if (start === undefined) return false;
+      goTo(start);
+      return true;
+    },
+    land: landing => {
+      const chunks = getChunks(view.state)?.chunks ?? [];
+      const target = landing === 'first' ? chunks[0] : chunks[chunks.length - 1];
+      if (target) goTo(Math.min(target.fromB, view.state.doc.length));
+    },
     setSelection: selection => view.dispatch({ effects: setSelectionEffect.of(selection) }),
     setModified: content => view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: toText(content) },

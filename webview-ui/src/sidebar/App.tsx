@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ExtensionMessage } from '../shared/types';
 import { useDragResize } from '../shared/ui';
 import { onMessage, postMessage } from '../shared/vscodeApi';
@@ -6,14 +6,22 @@ import BranchSection from './BranchSection';
 import CommitPanel from './CommitPanel';
 import { useStore } from './store';
 
-const MIN_PANE_HEIGHT = 140;
+/** 分支区最矮留多高 */
+const MIN_BRANCH_HEIGHT = 140;
 
 export default function App() {
   const { setChanges, setRefs, setRepositories } = useStore();
   // 上半部分是提交面板，下半部分是分支；中间的分隔条可以拖动
+  const commitPaneRef = useRef<HTMLDivElement>(null);
   const commitPane = useDragResize(Math.round(window.innerHeight * 0.62), {
-    min: MIN_PANE_HEIGHT,
-    max: () => window.innerHeight - MIN_PANE_HEIGHT,
+    // 提交面板最矮能到多少：除了改动列表之外的部分（标题、提交框）保持原样，列表缩到它的最小高度
+    min: () => {
+      const pane = commitPaneRef.current;
+      const list = pane?.querySelector<HTMLElement>('.change-list');
+      if (!pane || !list) return 0;
+      return pane.offsetHeight - list.offsetHeight + parseFloat(getComputedStyle(list).minHeight);
+    },
+    max: () => window.innerHeight - MIN_BRANCH_HEIGHT,
     axis: 'y',
   });
 
@@ -34,7 +42,7 @@ export default function App() {
 
   return (
     <div className="sidebar-root">
-      <div className="commit-pane" style={{ height: commitPane.size }}>
+      <div className="commit-pane" ref={commitPaneRef} style={{ height: commitPane.size }}>
         <CommitPanel />
       </div>
       <div className="resize-handle" onMouseDown={commitPane.onMouseDown} />

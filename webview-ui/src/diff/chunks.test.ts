@@ -1,6 +1,6 @@
 import { Chunk } from '@codemirror/merge';
 import { describe, expect, it } from 'vitest';
-import { applySelection, describeChunks, toText } from './chunks';
+import { adjacentChunkStart, applySelection, describeChunks, toText } from './chunks';
 
 /** 对两段文本做 diff，返回改动块信息和"只应用部分块"的工具函数 */
 function setup(original: string, modified: string) {
@@ -13,6 +13,36 @@ function setup(original: string, modified: string) {
   };
   return { infos, apply };
 }
+
+describe('adjacentChunkStart', () => {
+  /** 从 cursor 开始朝一个方向一直跳，返回依次停下的位置 */
+  function walk(original: string, modified: string, cursor: number, direction: 'prev' | 'next'): number[] {
+    const a = toText(original);
+    const b = toText(modified);
+    const chunks = Chunk.build(a, b);
+    const stops: number[] = [];
+    for (let next = adjacentChunkStart(chunks, cursor, b.length, direction); next !== undefined;
+      next = adjacentChunkStart(chunks, next, b.length, direction)) stops.push(next);
+    return stops;
+  }
+
+  it('依次经过每处改动，到头后返回 undefined，不绕回', () => {
+    const original = 'a\nb\nc\nd\ne\nf\ng\n';
+    const modified = 'a\nB\nc\nd\ne\nF\ng\n';
+    expect(walk(original, modified, 0, 'next')).toEqual([2, 10]);
+    expect(walk(original, modified, 10, 'prev')).toEqual([2]);
+  });
+
+  it('只有一处改动，或改动从文件开头开始：光标已经在上面，直接算到头', () => {
+    expect(walk('a\nb\n', 'A\nb\n', 0, 'next')).toEqual([]);
+    expect(walk('', 'new\nfile\n', 0, 'next')).toEqual([]);
+  });
+
+  it('纯删除的改动（含文件末尾没有换行符的）也只停一次', () => {
+    expect(walk('a\nb\nc\nd\ne\nf', 'a\nc\nd\ne', 0, 'next')).toHaveLength(2);
+    expect(walk('a\nb', '', 0, 'next')).toEqual([]);
+  });
+});
 
 describe('applySelection', () => {
   const original = 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n';

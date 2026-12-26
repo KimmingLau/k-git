@@ -1,3 +1,5 @@
+// 扩展和界面共用：界面用它排列文件，扩展用它决定"下一个文件"是哪个
+
 /** 文件列表里的一行：目录或文件 */
 export type FileTreeRow<T> =
   | { type: 'folder'; id: string; depth: number; name: string; items: T[] }
@@ -74,4 +76,14 @@ export function buildFileTree<T extends { path: string }>(items: T[], options: F
   };
   append(root, baseDepth, '');
   return rows;
+}
+
+/** 展开某个文件所在的各级目录：从折叠的行 id 里去掉它们。fileId 是这个文件的行 id */
+export function expandTo(collapsed: Set<string>, fileId: string): Set<string> {
+  return new Set([...collapsed].filter(id => !(id.endsWith('/') && fileId.startsWith(id))));
+}
+
+/** 全部展开时，文件在界面上从上到下的顺序 */
+export function orderFiles<T extends { path: string }>(items: T[], asTree: boolean): T[] {
+  return buildFileTree(items, { asTree, collapsed: new Set() }).flatMap(row => (row.type === 'file' ? [row.item] : []));
 }

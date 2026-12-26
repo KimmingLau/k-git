@@ -1,8 +1,9 @@
 import * as path from 'path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ScenarioName } from '../scripts/fixtures/build';
 import { App } from '../src/controllers/App';
 import { Host, InputOptions, PickItem, ViewName } from '../src/controllers/host';
+import { GitRunner } from '../src/git/GitRunner';
 import { RepositoryManager } from '../src/git/RepositoryManager';
 import { BranchAction, ExtensionMessage } from '../src/git/types';
 import { useScenario } from './helpers';
@@ -143,6 +144,26 @@ describe('SidebarController', () => {
     expect(after.some(change => change.included !== 'none')).toBe(false);
   });
 
+  it('勾选文件或代码块时不执行 git 命令，提交面板和 diff 立即收到新的勾选状态', async () => {
+    const { app, last } = await setup('dirty');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive({ type: 'showChangeDiff', path: 'src/main.ts' });
+    const includedOfMain = () => last('sidebar', 'loadChanges')!.changes.find(change => change.path === 'src/main.ts')!.included;
+    const gitCalls = vi.spyOn(GitRunner.prototype, 'runBuffer');
+    try {
+      await app.sidebar.receive({ type: 'setIncluded', paths: ['src/main.ts'], included: true });
+      expect(includedOfMain()).toBe('all');
+      expect(last('diff', 'loadChunkSelection')).toEqual({ type: 'loadChunkSelection', path: 'src/main.ts', selection: { state: 'all', excluded: [] } });
+
+      await app.diff.receive({ type: 'setChunkSelection', path: 'src/main.ts', excluded: ['one'], total: 2, partialContent: '', basedOn: '' });
+      expect(includedOfMain()).toBe('partial');
+      expect(last('sidebar', 'loadChanges')!.branch).toBe('main');
+      expect(gitCalls).not.toHaveBeenCalled();
+    } finally {
+      gitCalls.mockRestore();
+    }
+  });
+
   it('什么都没勾选就提交：提示错误并回报失败', async () => {
     const { app, host, last, repo } = await setup('dirty');
     await app.sidebar.receive({ type: 'ready' });
@@ -223,6 +244,45 @@ describe('SidebarController', () => {
   });
 });
 
+describe('在 diff 里切换文件', () => {
+  /** 从 firstPath 开始一直点"下一个文件"，返回依次显示的文件 */
+  async function walk({ app, last }: Awaited<ReturnType<typeof setup>>, firstPath: string, count: number): Promise<string[]> {
+    await app.sidebar.receive({ type: 'showChangeDiff', path: firstPath });
+    const visited = [last('diff', 'loadDiff')!.path];
+    while (visited.length < count) {
+      await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'next' });
+      visited.push(last('diff', 'loadDiff')!.path);
+    }
+    return visited;
+  }
+
+  it('顺序和提交面板一致：按目录分层时目录在前，平铺时按路径排', async () => {
+    const context = await setup('dirty');
+    context.repo.write('added.txt', 'new\n');
+    context.repo.git('add', 'added.txt');
+    await context.app.sidebar.receive({ type: 'ready' });
+    expect(await walk(context, 'docs/说明 文档.md', 3)).toEqual(['docs/说明 文档.md', 'src/main.ts', 'added.txt']);
+    await context.app.sidebar.receive({ type: 'setChangeLayout', asTree: false });
+    expect(await walk(context, 'added.txt', 3)).toEqual(['added.txt', 'docs/说明 文档.md', 'src/main.ts']);
+  });
+
+  it('告诉界面停在第一处还是最后一处改动；之后的刷新不再带这个要求；没有相邻文件时不动', async () => {
+    const { app, last, received } = await setup('dirty');
+    await app.sidebar.receive({ type: 'ready' });
+    await app.sidebar.receive({ type: 'showChangeDiff', path: 'src/main.ts' });
+    await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'prev', landing: 'last' });
+    expect(last('diff', 'loadDiff')).toMatchObject({ path: 'docs/说明 文档.md', landing: 'last' });
+    await app.diff.refresh();
+    expect(last('diff', 'loadDiff')!.landing).toBeUndefined();
+
+    expect(last('sidebar', 'selectFile')).toEqual({ type: 'selectFile', path: 'docs/说明 文档.md' });
+
+    const count = received.diff.length;
+    await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'prev', landing: 'last' });
+    expect(received.diff).toHaveLength(count);
+  });
+});
+
 describe('LogController', () => {
   it('界面就绪后发送带图布局的提交列表', async () => {
     const { app, last } = await setup('branchy');
@@ -252,15 +312,16 @@ describe('LogController', () => {
     expect(host.infos.pop()).toBe(`Reset (hard) to ${target.slice(0, 7)}`);
   });
 
-  it('点提交里的文件打开只读 diff，并能在该提交的文件间切换', async () => {
+  it('点提交里的文件打开只读 diff，并能按详情面板的顺序在该提交的文件间切换', async () => {
     const { app, last, repo } = await setup('renames');
     const head = repo.git('rev-parse', 'HEAD').trim();
     await app.log.receive({ type: 'getCommitDetail', hash: head });
-    const files = last('log', 'loadCommitDetail')!.detail.files.map(file => file.path);
-    await app.log.receive({ type: 'getFileDiff', hash: head, path: files[0] });
-    expect(last('diff', 'loadDiff')).toMatchObject({ path: files[0], source: head, editable: false, selection: undefined });
+    // 界面上目录排在文件前面
+    await app.log.receive({ type: 'getFileDiff', hash: head, path: 'docs/new-name.md' });
+    expect(last('diff', 'loadDiff')).toMatchObject({ path: 'docs/new-name.md', source: head, editable: false, selection: undefined });
     await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'next' });
-    expect(last('diff', 'loadDiff')?.path).toBe(files[1]);
+    expect(last('diff', 'loadDiff')?.path).toBe('added.txt');
+    expect(last('log', 'selectFile')).toEqual({ type: 'selectFile', path: 'added.txt' });
   });
 });
 

@@ -57,6 +57,20 @@ export function applySelection(original: Text, modified: Text, infos: ChunkInfo[
   return result.join('\n');
 }
 
+/**
+ * 从光标位置出发，上一处或下一处改动的起始位置；已经是最前或最后一处时返回 undefined。
+ * 光标在某处改动里（含首尾）时，这一处算"当前"，不会被返回。
+ */
+export function adjacentChunkStart(
+  chunks: readonly Chunk[], cursor: number, documentLength: number, direction: 'prev' | 'next',
+): number | undefined {
+  // 文件末尾的改动位置可能超出文档长度，光标到不了那里，要先收回来
+  const ranges = chunks.map(chunk => ({ from: Math.min(chunk.fromB, documentLength), to: Math.min(chunk.toB, documentLength) }));
+  return direction === 'next'
+    ? ranges.find(range => range.from > cursor)?.from
+    : ranges.filter(range => range.to < cursor).pop()?.from;
+}
+
 /** 按 CodeMirror 的规则把文本拆成行 */
 export function toText(content: string): Text {
   return Text.of(content.split(/\r\n|\r|\n/));

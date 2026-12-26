@@ -1,4 +1,4 @@
-import { buildFileTree } from '../shared/fileTree';
+import { buildFileTree } from '../../../src/git/fileTree';
 import { ChangeEntry } from '../shared/types';
 
 export type GroupId = 'conflicts' | 'changes' | 'untracked';
@@ -9,7 +9,7 @@ export type Row =
   | { type: 'folder'; id: string; group: GroupId; depth: number; name: string; paths: string[] }
   | { type: 'file'; id: string; group: GroupId; depth: number; name: string; directory: string; entry: ChangeEntry };
 
-function groupOf(entry: ChangeEntry): GroupId {
+export function groupOf(entry: ChangeEntry): GroupId {
   if (entry.kind === 'conflict') return 'conflicts';
   return entry.kind === 'untracked' ? 'untracked' : 'changes';
 }

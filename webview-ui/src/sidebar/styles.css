@@ -1,8 +1,17 @@
 /* 侧边栏的布局。行、按钮、菜单等的外观在 shared/ui 里。 */
 
-.sidebar-root { display: flex; flex-direction: column; height: 100%; }
-.commit-pane { flex-shrink: 0; min-height: 0; display: flex; flex-direction: column; }
-.branch-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* 侧边栏矮到两个区都放不下最小高度时，整体出现滚动条，而不是把分支区挤到看不见 */
+.sidebar-root { display: flex; flex-direction: column; height: 100%; overflow-y: auto; }
+/*
+ * 提交面板的高度由分隔条决定，但有两条底线：
+ * 最矮不能矮过自己的内容（标题、提交框保持完整，改动列表至少留两行），否则提交框会画到分支区上面；
+ * 最高要给分支区留出位置（窗口变矮时也一样）。两条冲突时以"不矮过内容"为准。
+ */
+.commit-pane {
+  flex-shrink: 0; display: flex; flex-direction: column;
+  min-height: min-content; max-height: calc(100% - 145px);
+}
+.branch-pane { flex: 1; min-height: 140px; display: flex; flex-direction: column; }
 
 .resize-handle {
   height: 5px; flex-shrink: 0; cursor: ns-resize;
@@ -12,8 +21,11 @@
 .resize-handle:hover, .resize-handle:active { background: var(--kg-accent-soft); }
 
 /* ── 提交面板 ── */
-.commit-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.change-list { flex: 1; min-height: 40px; overflow-y: auto; outline: none; padding-bottom: 4px; }
+.commit-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* contain: size 让列表里有多少行都不影响上面"最矮高度"的计算，只按 min-height 算 */
+.change-list { flex: 1; min-height: 60px; overflow-y: auto; outline: none; padding-bottom: 4px; contain: size; }
+/* 文件名优先完整显示：路径只占剩下的空间，不够时先截断路径 */
+.change-list .kg-desc { flex: 1 1 0; }
 .change-list:focus-visible .kg-row.is-focused { box-shadow: inset 0 0 0 1px var(--vscode-focusBorder); }
 .empty-hint { padding: 18px; text-align: center; color: var(--kg-muted); }
 

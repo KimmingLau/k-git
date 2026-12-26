@@ -4,7 +4,8 @@ import { ChangeEntry, ExtensionMessage, OperationKind } from '../shared/types';
 import { Button, Checkbox, CheckState, Icon, IconButton, MenuEntry, useContextMenu, useRowVirtualizer } from '../shared/ui';
 import RepositorySwitcher from '../shared/RepositorySwitcher';
 import { getState, onMessage, postMessage, request, setState } from '../shared/vscodeApi';
-import { buildRows, Row } from './changeTree';
+import { expandTo } from '../../../src/git/fileTree';
+import { buildRows, groupOf, Row } from './changeTree';
 import { useStore } from './store';
 
 interface SavedState { asTree: boolean; message: string }
@@ -18,6 +19,8 @@ export default function CommitPanel() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   /** 键盘焦点所在的行，也是 Shift 连选的起点 */
   const [focusedId, setFocusedId] = useState<string>();
+  /** 刚被切换到、还要滚动到可见位置的行 */
+  const [revealId, setRevealId] = useState<string>();
   const menu = useContextMenu();
 
   const rows = useMemo(() => buildRows(changes, asTree, collapsed), [changes, asTree, collapsed]);
@@ -35,8 +38,35 @@ export default function CommitPanel() {
     });
   }, [changes]);
 
+  // 在 diff 里切换上一个 / 下一个文件时，扩展要知道列表是怎么排的
+  useEffect(() => postMessage({ type: 'setChangeLayout', asTree }), [asTree]);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useRowVirtualizer({ count: rows.length, scrollRef, overscan: 12 });
+
+  // 在 diff 或合并编辑器里切换了文件：选中它，所在的分组和目录折叠着就展开
+  useEffect(() => onMessage((message: ExtensionMessage) => {
+    if (message.type !== 'selectFile') return;
+    const entry = useStore.getState().changes.find(candidate => candidate.path === message.path);
+    if (!entry) return;
+    const group = groupOf(entry);
+    const id = `${group}:${entry.path}`;
+    setCollapsed(previous => {
+      const next = expandTo(previous, id);
+      next.delete(group);
+      return next;
+    });
+    setSelected(new Set([entry.path]));
+    setFocusedId(id);
+    setRevealId(id);
+  }), []);
+
+  // 展开后行号才确定，所以等列表更新完再滚动
+  useEffect(() => {
+    if (!revealId) return;
+    virtualizer.scrollToIndex(rows.findIndex(row => row.id === revealId));
+    setRevealId(undefined);
+  }, [revealId, rows]);
 
   const checkStateOf = (paths: string[]): CheckState => {
     // 只提交了文件里一部分代码块的文件，自己就是半选状态
