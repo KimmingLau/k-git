@@ -191,16 +191,22 @@ function Menu({ x, y, items, onClose }: MenuState & { onClose: () => void }) {
 /**
  * 拖动分隔条改变面板大小。返回当前大小和要挂在分隔条上的 onMouseDown。
  * direction 为 1 表示往下/往右拖变大，-1 表示相反。
+ * min 可以是固定值，也可以是一个函数（最小值取决于面板里的内容时用）。
  */
-export function useDragResize(initial: number, options: { min: number; max: () => number; axis: 'x' | 'y'; direction?: 1 | -1 }) {
+export function useDragResize(
+  initial: number,
+  options: { min: number | (() => number); max: () => number; axis: 'x' | 'y'; direction?: 1 | -1 },
+) {
   const [size, setSize] = useState(initial);
   const onMouseDown = useCallback((event: React.MouseEvent) => {
     event.preventDefault();
     const startPosition = options.axis === 'y' ? event.clientY : event.clientX;
-    const startSize = size;
+    const minimum = () => (typeof options.min === 'function' ? options.min() : options.min);
+    // 记下的大小可能比实际显示的小（内容把面板撑高了），从实际大小开始拖，分隔条才会立刻跟手
+    const startSize = Math.max(minimum(), Math.min(options.max(), size));
     const onMove = (moveEvent: MouseEvent) => {
       const delta = (options.axis === 'y' ? moveEvent.clientY : moveEvent.clientX) - startPosition;
-      setSize(Math.max(options.min, Math.min(options.max(), startSize + delta * (options.direction ?? 1))));
+      setSize(Math.max(minimum(), Math.min(options.max(), startSize + delta * (options.direction ?? 1))));
     };
     const onUp = () => {
       window.removeEventListener('mousemove', onMove);

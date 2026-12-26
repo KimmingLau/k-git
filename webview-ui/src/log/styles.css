@@ -3,11 +3,20 @@ body.kg-root { background: var(--vscode-panel-background, var(--kg-surface)); --
 
 .log-root { display: flex; height: 100%; position: relative; }
 .log-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.log-side { flex-shrink: 0; min-width: 0; display: flex; flex-direction: column; }
+/* 详情栏的宽度由分隔条决定，但面板变窄时先缩它，给提交列表至少留 300px */
+.log-side { flex-shrink: 0; min-width: 0; max-width: calc(100% - 305px); overflow: hidden; display: flex; flex-direction: column; }
 .log-splitter { width: 5px; flex-shrink: 0; cursor: ew-resize; border-left: 1px solid var(--kg-border); transition: background var(--kg-ease); }
 .log-splitter:hover, .log-splitter:active { background: var(--kg-accent-soft); }
 .log-empty { padding: 24px 16px; text-align: center; color: var(--kg-muted); }
 .log-toast { position: absolute; right: 14px; bottom: 14px; z-index: 10; }
+
+/* 面板很窄（例如被拖到侧边）时左右放不下，改成上下排列：上面是提交列表，下面是详情 */
+@media (max-width: 560px) {
+  .log-root { flex-direction: column; }
+  .log-main { flex: 1 1 55%; min-height: 0; }
+  .log-side { width: auto !important; max-width: none; flex: 1 1 45%; min-height: 0; border-top: 1px solid var(--kg-border); }
+  .log-splitter { display: none; }
+}
 
 /* ── 工具栏 ── */
 .log-toolbar { display: flex; align-items: center; gap: var(--kg-gap); padding: 6px var(--kg-panel-pad); flex-shrink: 0; flex-wrap: wrap; }

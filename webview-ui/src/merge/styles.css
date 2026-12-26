@@ -27,7 +27,11 @@ body.kg-root { background: var(--vscode-editor-background); }
   background: color-mix(in srgb, var(--merge-conflict) 16%, transparent);
 }
 .merge-summary .codicon { color: inherit; }
-.merge-merged { margin-left: 8px; color: var(--kg-muted); font-size: 0.92em; }
+.merge-merged { margin-left: 8px; color: var(--kg-muted); font-size: 0.92em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 窗口变窄时只收缩文字（冲突数、已合并数、路径），按钮不缩也不被挤出窗口；再窄就把次要文字藏起来 */
+.merge-toolbar .kg-button, .merge-toolbar .kg-icon-button { flex-shrink: 0; }
+.merge-summary { min-width: 0; overflow: hidden; }
+.merge-summary .codicon { flex-shrink: 0; }
 .merge-path { display: inline-flex; align-items: center; gap: 5px; margin-left: 12px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .merge-path .codicon { color: var(--kg-muted); }
 
@@ -65,3 +69,8 @@ body.kg-root { background: var(--vscode-editor-background); }
 .kg-merge-action:hover { background: var(--kg-hover); color: var(--kg-fg); }
 .kg-merge-action[data-action='accept'] { color: var(--kg-accent); }
 .kg-merge-action[data-action='accept']:hover { background: var(--kg-accent); color: var(--kg-accent-fg); }
+
+/* ── 窄窗口 ──（放在最后，这样能盖过上面的规则） */
+@media (max-width: 640px) { .merge-merged, .merge-path { display: none; } }
+/* 窄到一行放不下所有按钮时换行，"取消"和"应用"始终点得到 */
+@media (max-width: 320px) { .merge-toolbar { flex-wrap: wrap; } }
