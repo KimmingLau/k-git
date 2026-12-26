@@ -24,6 +24,8 @@
 .commit-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 /* contain: size 让列表里有多少行都不影响上面"最矮高度"的计算，只按 min-height 算 */
 .change-list { flex: 1; min-height: 60px; overflow-y: auto; outline: none; padding-bottom: 4px; contain: size; }
+/* 文件名优先完整显示：路径只占剩下的空间，不够时先截断路径 */
+.change-list .kg-desc { flex: 1 1 0; }
 .change-list:focus-visible .kg-row.is-focused { box-shadow: inset 0 0 0 1px var(--vscode-focusBorder); }
 .empty-hint { padding: 18px; text-align: center; color: var(--kg-muted); }
 

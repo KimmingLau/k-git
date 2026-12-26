@@ -89,11 +89,13 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - `getLog` returns `{ commits, hasMore }` with structured refs (`RefLabel`) and Unix timestamps; filters are `LogFilters` (branch, author, search text or hash, since, path).
 - `GraphLayout.assignLanes` assigns a column and a color *index* per branch line (a line keeps its color from tip to end). The webview maps indexes to `--kg-lane-N`; ref chips take the color of their commit's line.
 - Paging: the webview posts `loadMoreCommits` near the bottom; the controller raises its limit and re-sends the whole list (layout needs all rows).
-- Details panel shows the changed-file tree (`shared/fileTree.ts`) plus commit info, or a "compared with working tree" file list (`COMPARE:<hash>` diff source).
+- Details panel shows the changed-file tree (`src/git/fileTree.ts`, shared with the controllers so that previous / next file follows the displayed order) plus commit info, or a "compared with working tree" file list (`COMPARE:<hash>` diff source).
 
 ### Diff viewer — `webview-ui/src/diff/` (CodeMirror 6)
 - The controller sends both file contents (`loadDiff.content`), not a patch. `src/git/diffContent.ts` reads the two sides and classifies text / image / binary / too large.
 - `editor.ts` wraps `@codemirror/merge` (split `MergeView` or `unifiedMergeView`), adds the per-chunk checkbox gutter and revert buttons. `languages.ts` lazy-loads syntax highlighting by file extension.
+- Previous / next change moves on to the adjacent file at either end (`openAdjacentFileDiff` with `landing`, answered by `loadDiff.landing`).
+- Checking a file or chunk must not run git: the controller re-sends the cached `loadChanges` and a `loadChunkSelection`.
 - Local changes are editable; edits are debounced and written back with `writeFile` (line endings of the file on disk are kept).
 - Per-chunk commit: `chunks.ts` gives each chunk a content-based key and computes the "only checked chunks applied" file content. The webview sends it with `setChunkSelection`; `SidebarController` stores it and `commitChanges` stages that content via `hash-object` + `update-index --cacheinfo`. If the file changed on disk after the selection was made, the commit is refused with an explanation.
 

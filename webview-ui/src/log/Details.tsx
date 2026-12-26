@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from 'react';
-import { buildFileTree } from '../shared/fileTree';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { buildFileTree, expandTo } from '../../../src/git/fileTree';
 import { t } from '../shared/i18n';
-import { ChangedFile } from '../shared/types';
+import { ChangedFile, ExtensionMessage } from '../shared/types';
 import { Icon, IconButton } from '../shared/ui';
-import { postMessage } from '../shared/vscodeApi';
+import { onMessage, postMessage } from '../shared/vscodeApi';
 import { formatFullTime } from './format';
 import { useStore } from './store';
 
@@ -66,6 +66,19 @@ function FileList({ files, source }: { files: ChangedFile[]; source: string }) {
   const [active, setActive] = useState<string>();
   const rows = useMemo(() => buildFileTree(files, { asTree: true, collapsed }), [files, collapsed]);
 
+  const activeRowRef = useRef<HTMLDivElement>(null);
+
+  // 在 diff 里切换了文件：选中它，所在的目录折叠着就展开
+  useEffect(() => onMessage((message: ExtensionMessage) => {
+    if (message.type !== 'selectFile') return;
+    setCollapsed(previous => expandTo(previous, message.path));
+    setActive(message.path);
+  }), []);
+  useEffect(() => {
+    // 新版浏览器里 scrollIntoView 会返回 Promise，不能直接作为 effect 的返回值
+    activeRowRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+
   const toggle = (id: string) => setCollapsed(previous => {
     const next = new Set(previous);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -86,6 +99,7 @@ function FileList({ files, source }: { files: ChangedFile[]; source: string }) {
       ) : (
         <div
           key={row.id}
+          ref={active === row.item.path ? activeRowRef : undefined}
           className={`kg-row is-${row.item.status}${active === row.item.path ? ' is-selected' : ''}`}
           style={{ ['--depth' as string]: row.depth }}
           title={row.item.oldPath ? `${row.item.oldPath} → ${row.item.path}` : row.item.path}

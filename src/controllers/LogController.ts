@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as branches from '../git/branches';
 import * as commit from '../git/commit';
 import { COMPARE_PREFIX } from '../git/diffContent';
+import { orderFiles } from '../git/fileTree';
 import { GraphLayout } from '../git/GraphLayout';
 import { getChangedFiles, getCommitDetail, getLog, getPatch, getUserName } from '../git/log';
 import { Repository } from '../git/RepositoryManager';
@@ -181,10 +182,14 @@ export class LogController extends Controller {
 
   /** 在详情面板列出的文件之间切换上一个或下一个 */
   private async navigate(repository: Repository, direction: 'prev' | 'next'): Promise<void> {
-    const { source, files } = this.shownFiles;
+    const { source } = this.shownFiles;
+    // 详情面板总是按目录分层显示
+    const files = orderFiles(this.shownFiles.files, true);
     const currentPosition = files.findIndex(file => file.path === this.currentFilePath);
     const next = files[currentPosition + (direction === 'next' ? 1 : -1)];
-    if (next) await this.openDiff(repository, source, next.path);
+    if (!next) return;
+    this.send({ type: 'selectFile', path: next.path });
+    await this.openDiff(repository, source, next.path);
   }
 }
 

@@ -227,6 +227,9 @@ export interface RepositoryInfo {
   name: string;
 }
 
+/** 打开 diff 后停在哪一处改动 */
+export type DiffLanding = 'first' | 'last';
+
 /** 每条 webview 消息都可以附带的信息：目标仓库和请求编号 */
 export interface MessageEnvelope {
   /** 仓库标识（仓库根目录）；不传表示当前仓库 */
@@ -261,6 +264,8 @@ export type ExtensionMessage =
       /** 合并进行中时，git 准备好的合并提交说明，用来预填提交说明框 */
       mergeMessage?: string;
     }
+  /** 在 diff 或合并编辑器里切换了文件：列表里的选中项跟着变 */
+  | { type: 'selectFile'; path: string }
   | { type: 'loadBranches'; branches: BranchInfo[] }
   /** 侧边栏的分支区：分支、tag、stash，以及收藏的分支名 */
   | { type: 'loadRefs'; branches: BranchInfo[]; tags: TagInfo[]; stashes: StashInfo[]; favorites: string[] }
@@ -286,7 +291,11 @@ export type ExtensionMessage =
       editable: boolean;
       /** 代码块勾选情况；不传表示这个 diff 不能按块勾选 */
       selection?: ChunkSelection;
+      /** 从相邻文件切过来时，停在第一处还是最后一处改动；普通刷新不带 */
+      landing?: DiffLanding;
     }
+  /** 只有代码块勾选情况变了，文件内容没变 */
+  | { type: 'loadChunkSelection'; path: string; selection?: ChunkSelection }
   | { type: 'loadLastCommitMessage'; message: string }
   | { type: 'loadMessageHistory'; messages: string[] }
   | { type: 'requestDone'; requestId: number; success: boolean; message?: string };
@@ -296,6 +305,8 @@ export type WebviewMessage =
   | { type: 'ready' }
   // 提交面板
   | { type: 'setIncluded'; paths: string[]; included: boolean }
+  /** 改动列表按目录分层还是平铺，决定"下一个文件"是哪个 */
+  | { type: 'setChangeLayout'; asTree: boolean }
   | { type: 'commitChanges'; message: string; amend?: boolean; signoff?: boolean; push?: boolean }
   | { type: 'showChangeDiff'; path: string }
   | { type: 'openFile'; path: string }
@@ -348,7 +359,7 @@ export type WebviewMessage =
       basedOn: string;
     }
   | { type: 'openInEditor'; path: string; line?: number }
-  | { type: 'openAdjacentFileDiff'; direction: 'prev' | 'next' }
+  | { type: 'openAdjacentFileDiff'; direction: 'prev' | 'next'; landing?: DiffLanding }
   // 合并编辑器
   | { type: 'openAdjacentFileMerge'; direction: 'prev' | 'next' }
   /** 保存合并结果并标记为已解决；unresolved 是界面上还没处理的冲突数 */

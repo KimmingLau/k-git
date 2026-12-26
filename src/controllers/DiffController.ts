@@ -2,7 +2,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { COMPARE_PREFIX, readDiffSides, toDiffContent } from '../git/diffContent';
 import { Repository, toRepoPath } from '../git/RepositoryManager';
-import { WebviewMessage } from '../git/types';
+import { DiffLanding, WebviewMessage } from '../git/types';
 import { t } from '../i18n';
 import { Controller } from './Controller';
 
@@ -12,6 +12,8 @@ export type FileNavigator = (direction: 'prev' | 'next') => Promise<void>;
 /** Diff 界面的控制器 */
 export class DiffController extends Controller {
   private current?: { repository: Repository; source: string; path: string; oldPath?: string; navigate: FileNavigator };
+  /** 正在切换到相邻文件时，要求界面停在哪一处改动 */
+  private landing?: DiffLanding;
 
   /**
    * 显示一个文件的 diff。
@@ -27,8 +29,11 @@ export class DiffController extends Controller {
 
   async refresh(): Promise<void> {
     if (!this.current || !this.connected) return;
-    const { repository, source, path: filePath, oldPath } = this.current;
+    const showing = this.current;
+    const { repository, source, path: filePath, oldPath } = showing;
     const sides = await readDiffSides(repository.git, source, filePath, oldPath);
+    // 读取期间已经切到别的文件：旧文件的内容不能再发过去，否则会把新文件盖掉
+    if (this.current !== showing) return;
     const isLocal = source === 'LOCAL' || source === 'UNTRACKED';
     this.send({
       type: 'loadDiff',
@@ -41,7 +46,16 @@ export class DiffController extends Controller {
       // 只有工作区里还存在的文件可以直接在 diff 里改
       editable: isLocal && sides.modified !== undefined,
       selection: isLocal ? this.app.sidebar.chunkSelectionOf(repository, filePath) : undefined,
+      landing: this.landing,
     });
+  }
+
+  /** 提交面板里的勾选变了：只把当前文件的勾选情况发给界面，不重新读文件 */
+  sendSelection(): void {
+    if (!this.current) return;
+    const { repository, source, path: filePath } = this.current;
+    if (source !== 'LOCAL' && source !== 'UNTRACKED') return;
+    this.send({ type: 'loadChunkSelection', path: filePath, selection: this.app.sidebar.chunkSelectionOf(repository, filePath) });
   }
 
   /** 编辑器里保存了文件：如果正好是当前显示的文件，重新读取 diff */
@@ -59,13 +73,18 @@ export class DiffController extends Controller {
         await this.app.refreshAll();
         return;
       case 'setChunkSelection':
-        await this.app.sidebar.setChunkSelection(repository, message);
+        this.app.sidebar.setChunkSelection(repository, message);
         return;
       case 'openInEditor':
         await this.app.host.openFile(path.join(repository.root, message.path), message.line);
         return;
       case 'openAdjacentFileDiff':
-        await this.current?.navigate(message.direction);
+        this.landing = message.landing;
+        try {
+          await this.current?.navigate(message.direction);
+        } finally {
+          this.landing = undefined;
+        }
         return;
     }
   }

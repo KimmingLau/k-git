@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { buildFileTree } from '../shared/fileTree';
+import { buildFileTree } from '../../../src/git/fileTree';
 import { t } from '../shared/i18n';
 import { BranchAction, BranchInfo, StashInfo, TagInfo } from '../shared/types';
 import { Icon, IconButton, MenuEntry, useContextMenu } from '../shared/ui';

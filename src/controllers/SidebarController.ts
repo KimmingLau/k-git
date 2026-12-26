@@ -3,10 +3,11 @@ import * as path from 'path';
 import * as branches from '../git/branches';
 import * as changes from '../git/changes';
 import * as commit from '../git/commit';
+import { orderFiles } from '../git/fileTree';
 import { getConflictLabels, getMergeMessage } from '../git/merge';
 import * as operation from '../git/operation';
 import { Repository } from '../git/RepositoryManager';
-import { ChangeEntry, ChunkSelection, OperationKind, WebviewMessage } from '../git/types';
+import { ChangeEntry, ChunkSelection, ExtensionMessage, WebviewMessage } from '../git/types';
 import { t } from '../i18n';
 import { Cancelled, Controller } from './Controller';
 
@@ -23,6 +24,13 @@ interface PartialSelection {
 /** 一个文件的勾选情况：整个提交，或只提交一部分 */
 type Inclusion = 'all' | PartialSelection;
 
+/** 冲突 → 已跟踪的改动 → 未跟踪的文件，和界面上的分组顺序一致 */
+const GROUPS: Array<(kind: ChangeEntry['kind']) => boolean> = [
+  kind => kind === 'conflict',
+  kind => kind !== 'conflict' && kind !== 'untracked',
+  kind => kind === 'untracked',
+];
+
 const toLf = (text: string) => text.replace(/\r\n/g, '\n');
 
 /** 侧边栏（提交面板 + 分支列表）的控制器 */
@@ -30,7 +38,10 @@ export class SidebarController extends Controller {
   /** 每个仓库里勾选了要提交的文件：路径 → 勾选情况 */
   private readonly includedByRepo = new Map<string, Map<string, Inclusion>>();
   private entries: ChangeEntry[] = [];
-  private currentOperation?: OperationKind;
+  /** 上次发给界面的改动列表；只有勾选变了时用它重发，不用再查 git */
+  private lastLoaded?: Omit<Extract<ExtensionMessage, { type: 'loadChanges' }>, 'changes'>;
+  /** 界面上的改动列表是否按目录分层 */
+  private asTree = true;
   private currentFilePath = '';
 
   async refresh(): Promise<void> {
@@ -47,25 +58,30 @@ export class SidebarController extends Controller {
     for (const includedPath of included.keys()) {
       if (!existingPaths.has(includedPath)) included.delete(includedPath);
     }
-    const stateOf = (filePath: string): ChangeEntry['included'] => {
-      const inclusion = included.get(filePath);
-      if (!inclusion) return 'none';
-      return inclusion === 'all' ? 'all' : 'partial';
-    };
-    // 顺序和界面一致：冲突 → 已跟踪的改动 → 未跟踪的文件
-    const groupOrder = (kind: ChangeEntry['kind']) => kind === 'conflict' ? 0 : kind === 'untracked' ? 2 : 1;
-    this.entries = changeList
-      .map(change => ({ ...change, included: stateOf(change.path) }))
-      .sort((left, right) => groupOrder(left.kind) - groupOrder(right.kind));
-    this.currentOperation = operation.getOperation(repository);
+    const loaded = changeList.map(change => ({ ...change, included: this.inclusionStateOf(repository, change.path) }));
+    this.entries = GROUPS.flatMap(belongs => loaded.filter(entry => belongs(entry.kind)));
+    const currentOperation = operation.getOperation(repository);
     // 有冲突文件时带上两边的名字，右键菜单里"接受某一边"要显示
     const conflictLabels = this.entries.some(entry => entry.kind === 'conflict')
       ? await getConflictLabels(repository.git)
       : undefined;
-    const mergeMessage = this.currentOperation === 'merge' ? await getMergeMessage(repository.gitDir) : undefined;
-    this.send({ type: 'loadChanges', changes: this.entries, operation: this.currentOperation, branch, conflictLabels, mergeMessage });
+    const mergeMessage = currentOperation === 'merge' ? await getMergeMessage(repository.gitDir) : undefined;
+    this.lastLoaded = { type: 'loadChanges', operation: currentOperation, branch, conflictLabels, mergeMessage };
+    this.send({ ...this.lastLoaded, changes: this.entries });
     this.send({ type: 'loadRefs', ...refs });
     this.sendRepositories();
+  }
+
+  /** 勾选变了但文件没变：更新勾选状态并立即发给提交面板。不执行 git，点击后才能马上有反应 */
+  private sendInclusion(repository: Repository): void {
+    this.entries = this.entries.map(entry => ({ ...entry, included: this.inclusionStateOf(repository, entry.path) }));
+    if (this.lastLoaded) this.send({ ...this.lastLoaded, changes: this.entries });
+  }
+
+  private inclusionStateOf(repository: Repository, filePath: string): ChangeEntry['included'] {
+    const inclusion = this.includedOf(repository).get(filePath);
+    if (!inclusion) return 'none';
+    return inclusion === 'all' ? 'all' : 'partial';
   }
 
   /** 把提交说明框的内容换成这段文字（例如撤销提交后把它的说明放回去） */
@@ -85,9 +101,13 @@ export class SidebarController extends Controller {
           else included.delete(filePath);
         }
         // diff 里的代码块勾选框要跟着变
-        await Promise.all([this.refresh(), this.app.diff.refresh()]);
+        this.sendInclusion(repository);
+        this.app.diff.sendSelection();
         return;
       }
+      case 'setChangeLayout':
+        this.asTree = message.asTree;
+        return;
       case 'commitChanges':
         await this.commit(repository, message);
         break;
@@ -163,10 +183,10 @@ export class SidebarController extends Controller {
   }
 
   /** diff 界面里勾选或取消了代码块：记下这个文件只提交哪一部分 */
-  async setChunkSelection(
+  setChunkSelection(
     repository: Repository,
     selection: Extract<WebviewMessage, { type: 'setChunkSelection' }>,
-  ): Promise<void> {
+  ): void {
     const included = this.includedOf(repository);
     if (selection.excluded.length === 0) {
       included.set(selection.path, 'all');
@@ -175,7 +195,7 @@ export class SidebarController extends Controller {
     } else {
       included.set(selection.path, { excluded: selection.excluded, content: selection.partialContent, basedOn: selection.basedOn });
     }
-    await this.refresh();
+    this.sendInclusion(repository);
   }
 
   /** 一个文件在 diff 里的代码块勾选情况；这个文件不能按块勾选时返回 undefined */
@@ -286,10 +306,13 @@ export class SidebarController extends Controller {
     }
   }
 
-  /** 跳到列表里的上一个或下一个文件 */
+  /** 按界面上显示的顺序，跳到列表里的上一个或下一个文件 */
   private async navigate(repository: Repository, direction: 'prev' | 'next'): Promise<void> {
-    const position = this.entries.findIndex(entry => entry.path === this.currentFilePath);
-    const next = this.entries[position + (direction === 'next' ? 1 : -1)];
-    if (next) await this.openEntry(repository, next.path);
+    const ordered = GROUPS.flatMap(belongs => orderFiles(this.entries.filter(entry => belongs(entry.kind)), this.asTree));
+    const position = ordered.findIndex(entry => entry.path === this.currentFilePath);
+    const next = ordered[position + (direction === 'next' ? 1 : -1)];
+    if (!next) return;
+    this.send({ type: 'selectFile', path: next.path });
+    await this.openEntry(repository, next.path);
   }
 }
