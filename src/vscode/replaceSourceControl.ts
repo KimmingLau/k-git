@@ -6,19 +6,30 @@ const SOURCE_CONTROL_PANEL = 'workbench.view.extension.git-plus-scm';
 const BUILT_IN_VIEWS = ['workbench.scm', 'workbench.scm.repositories', 'workbench.scm.history'];
 /** Cursor 放在“源代码管理”里的 Agent Review */
 const AGENT_REVIEW_VIEW = 'bugbot';
+/** 已经问过用户，不用再问 */
 const DONE_KEY = 'sourceControlReplaced';
 
 /**
- * 第一次启动时，把左侧“源代码管理”里的视图都移到底部面板。它空了以后，编辑器会自动去掉它的图标。
- * 只做一次：用户之后自己移回来，不会再被移走。
+ * 第一次启动时，问用户要不要把左侧“源代码管理”里的视图都移到底部面板。它空了以后，编辑器会自动去掉它的图标。
+ * 只问一次：用户拒绝，或者之后自己移回来，都不会再打扰。没回答就关掉窗口的，下次启动再问。
  * @param revealKGit 移动视图会打开底部的源代码管理，移完后用它切回 K-Git 的界面
  */
 export async function replaceSourceControl(state: vscode.Memento, revealKGit: () => Promise<void>): Promise<void> {
   if (state.get(DONE_KEY)) return;
   const isCursor = vscode.env.appName.includes('Cursor');
-  if (isCursor) await waitForView(AGENT_REVIEW_VIEW, 30_000);
+  // 用户看提示的同时就开始等，点了“移动”以后不用再从头等
+  const agentReviewReady = isCursor ? waitForView(AGENT_REVIEW_VIEW, 30_000) : undefined;
 
+  const move = t('Move');
+  const answer = await vscode.window.showInformationMessage(
+    `K-Git: ${t('Move the built-in Source Control to the bottom panel, so that K-Git is the only Git icon in the side bar? "View: Reset View Locations" brings it back.')}`,
+    move,
+    t('No Thanks'),
+  );
   await state.update(DONE_KEY, true);
+  if (answer !== move) return;
+
+  await agentReviewReady;
   await vscode.commands.executeCommand('vscode.moveViews', {
     viewIds: [...BUILT_IN_VIEWS, AGENT_REVIEW_VIEW, ...viewsAddedByExtensions()],
     destinationId: SOURCE_CONTROL_PANEL,
@@ -26,9 +37,9 @@ export async function replaceSourceControl(state: vscode.Memento, revealKGit: ()
   await revealKGit();
 
   // Cursor 默认不固定扩展的图标，也没有提供固定图标的命令，只能请用户自己点
-  vscode.window.showInformationMessage(`K-Git: ${isCursor
-    ? t('Source Control moved to the bottom panel. To keep K-Git in the side bar, right-click its icon and choose "Keep \'K-Git\'".')
-    : t('Source Control moved to the bottom panel. Use the K-Git icon in the side bar instead.')}`);
+  if (isCursor) {
+    vscode.window.showInformationMessage(`K-Git: ${t('Source Control moved to the bottom panel. To keep K-Git in the side bar, right-click its icon and choose "Keep \'K-Git\'".')}`);
+  }
 }
 
 /** 其他扩展（例如 GitLens）放在“源代码管理”里的视图 */

@@ -70,6 +70,93 @@ export function makeTempDir(prefix = 'kgit-fixture-'): string {
   return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
 }
 
+/** 截图用的虚构作者 */
+const SHOWCASE_AUTHORS = {
+  alice: 'Alice Chen <alice@example.com>',
+  ben: 'Ben Carter <ben@example.com>',
+  maya: 'Maya Singh <maya@example.com>',
+};
+
+/** 截图用的购物车代码。每个选项对应一处改动，方便拼出各种版本 */
+function cartSource(options: { discount?: string; rounding?: string; shipping?: string; emptyCheck?: boolean } = {}): string {
+  return [
+    "import { CartItem } from './item';", '',
+    '/** Price of all items, before shipping. */',
+    'export function subtotal(items: CartItem[]): number {',
+    ...(options.emptyCheck ? ['  if (items.length === 0) return 0;'] : []),
+    '  return items.reduce((sum, item) => sum + item.price * item.quantity, 0);', '}', '',
+    '/** Shipping is free for larger orders. */',
+    'export function shipping(amount: number): number {',
+    options.shipping ?? '  return amount >= 50 ? 0 : 4.9;', '}', '',
+    'export function roundPrice(value: number): number {',
+    options.rounding ?? '  return Math.round(value * 100) / 100;', '}', '',
+    '/** What the customer pays. */',
+    'export function total(items: CartItem[]): number {',
+    '  const amount = subtotal(items);',
+    options.discount ?? '  return roundPrice(amount + shipping(amount));', '}', '',
+  ].join('\n');
+}
+
+/** 截图用的书店项目：有几条已合并的分支、Tag 和远程，作者和时间各不相同 */
+function showcaseHistory(root: string): { repo: FixtureRepo; commit: (author: keyof typeof SHOWCASE_AUTHORS, message: string) => void } {
+  const repo = initRepo(root);
+  let time = Date.UTC(2026, 11, 1, 1, 12);
+  const run = (author: keyof typeof SHOWCASE_AUTHORS, ...args: string[]) => {
+    time += (3 + (time / 60000) % 11) * 3600_000;
+    const [, name, email] = /^(.*) <(.*)>$/.exec(SHOWCASE_AUTHORS[author]) ?? [];
+    const date = new Date(time).toISOString();
+    execFileSync('git', args, {
+      cwd: root, stdio: 'ignore',
+      env: { ...process.env, GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+    });
+  };
+  const commit = (author: keyof typeof SHOWCASE_AUTHORS, message: string) => {
+    repo.git('add', '-A');
+    run(author, 'commit', '--allow-empty', '-m', message);
+  };
+  const merge = (branch: string, author: keyof typeof SHOWCASE_AUTHORS) => run(author, 'merge', '--no-ff', branch, '-m', `Merge branch '${branch}'`);
+
+  repo.write('README.md', '# Bookshop\n\nA small online bookshop.\n');
+  repo.write('src/catalog/book.ts', 'export interface Book {\n  id: string;\n  title: string;\n  price: number;\n}\n');
+  commit('alice', 'Set up the project');
+  repo.write('src/catalog/list.ts', "import { Book } from './book';\n\nexport function sortByTitle(books: Book[]): Book[] {\n  return [...books].sort((a, b) => a.title.localeCompare(b.title));\n}\n");
+  commit('alice', 'List books by title');
+
+  repo.git('checkout', '-b', 'feature/search');
+  repo.write('src/search/query.ts', 'export function normalize(text: string): string {\n  return text.trim().toLowerCase();\n}\n');
+  commit('maya', 'Add search query parsing');
+  repo.git('checkout', '-b', 'feature/cart', 'main');
+  repo.write('src/cart/item.ts', 'export interface CartItem {\n  bookId: string;\n  price: number;\n  quantity: number;\n}\n');
+  commit('ben', 'Add cart items');
+  repo.git('checkout', 'feature/search');
+  repo.write('src/search/match.ts', "import { normalize } from './query';\n\nexport function matches(title: string, query: string): boolean {\n  return normalize(title).includes(normalize(query));\n}\n");
+  commit('maya', 'Match titles while typing');
+  repo.git('checkout', 'feature/cart');
+  repo.write('src/cart/total.ts', cartSource());
+  commit('ben', 'Calculate the cart total');
+  repo.git('checkout', 'main');
+  merge('feature/search', 'alice');
+  repo.git('tag', 'v1.0.0');
+  repo.git('checkout', 'feature/cart');
+  repo.write('src/cart/storage.ts', "export const CART_KEY = 'bookshop.cart';\n");
+  commit('ben', 'Keep the cart between visits');
+  repo.git('checkout', '-b', 'fix/empty-query', 'main');
+  repo.write('src/search/match.ts', "import { normalize } from './query';\n\nexport function matches(title: string, query: string): boolean {\n  if (!query.trim()) return true;\n  return normalize(title).includes(normalize(query));\n}\n");
+  commit('maya', 'Show all books when the query is empty');
+  repo.git('checkout', 'main');
+  merge('feature/cart', 'alice');
+  merge('fix/empty-query', 'maya');
+  repo.git('tag', 'v1.1.0');
+
+  const remoteRoot = `${root}-origin.git`;
+  fs.rmSync(remoteRoot, { recursive: true, force: true });
+  execFileSync('git', ['init', '--bare', '-b', 'main', remoteRoot], { stdio: 'ignore' });
+  repo.git('remote', 'add', 'origin', remoteRoot);
+  repo.git('push', '-u', 'origin', 'main', 'feature/search', 'feature/cart', '--tags');
+  repo.git('branch', '-D', 'fix/empty-query');
+  return { repo, commit };
+}
+
 /** 各种场景的测试仓库。每个函数接收一个目录，返回建好的仓库 */
 export const scenarios = {
   /** 没有任何提交的新仓库 */
@@ -323,6 +410,56 @@ export const scenarios = {
     const repo = scenarios.linear(root);
     repo.git('-c', 'protocol.file.allow=always', 'submodule', 'add', childRoot, 'libs/child');
     repo.commit('add submodule');
+    return repo;
+  },
+
+  /** 截图用：书店项目，当前分支有几个没推送的提交，工作区里还有几处改动 */
+  showcase(root: string): FixtureRepo {
+    const { repo, commit } = showcaseHistory(root);
+    repo.git('config', 'user.name', 'Ben Carter');
+    repo.git('config', 'user.email', 'ben@example.com');
+    repo.git('checkout', '-b', 'feature/checkout');
+    repo.write('src/checkout/address.ts', 'export interface Address {\n  name: string;\n  street: string;\n  city: string;\n}\n');
+    commit('ben', 'Add delivery address');
+    repo.write('src/checkout/validate.ts', "import { Address } from './address';\n\nexport function isComplete(address: Address): boolean {\n  return Boolean(address.name && address.street && address.city);\n}\n");
+    commit('ben', 'Check that the address is complete');
+    repo.write('src/checkout/order.ts', "import { Address } from './address';\n\nexport interface Order {\n  address: Address;\n  total: number;\n}\n");
+    commit('ben', 'Create the order');
+    repo.write('src/checkout/address.ts', 'export interface Address {\n  name: string;\n  street: string;\n  city: string;\n  postcode: string;\n}\n');
+    commit('ben', 'fixup! Add delivery address');
+    repo.git('checkout', '-b', 'feature/reviews', 'main');
+    repo.write('src/reviews/review.ts', 'export interface Review {\n  bookId: string;\n  stars: number;\n  text: string;\n}\n');
+    commit('maya', 'Let readers write reviews');
+    repo.git('checkout', 'feature/checkout');
+
+    repo.write('src/cart/total.ts', cartSource({
+      emptyCheck: true,
+      shipping: '  return amount >= 35 ? 0 : 4.9;',
+      discount: '  const discount = amount >= 100 ? amount * 0.1 : 0;\n  return roundPrice(amount - discount + shipping(amount));',
+    }));
+    repo.write('src/catalog/book.ts', 'export interface Book {\n  id: string;\n  title: string;\n  author: string;\n  price: number;\n}\n');
+    repo.write('src/checkout/payment.ts', "export type PaymentMethod = 'card' | 'invoice';\n");
+    repo.write('README.md', '# Bookshop\n\nA small online bookshop.\n\nRun `npm start` to try it.\n');
+    return repo;
+  },
+
+  /** 截图用：书店项目合并到一半，购物车文件里有冲突，也有能自动合并的改动 */
+  showcaseMerge(root: string): FixtureRepo {
+    const { repo, commit } = showcaseHistory(root);
+    repo.git('checkout', '-b', 'feature/discount');
+    repo.write('src/cart/total.ts', cartSource({
+      emptyCheck: true,
+      shipping: '  return amount >= 35 ? 0 : 4.9;',
+      discount: '  const discount = amount >= 100 ? amount * 0.1 : 0;\n  return roundPrice(amount - discount + shipping(amount));',
+    }));
+    commit('ben', 'Give a discount on large orders');
+    repo.git('checkout', 'main');
+    repo.write('src/cart/total.ts', cartSource({
+      rounding: '  return Number(value.toFixed(2));',
+      shipping: '  return amount >= 40 ? 0 : 3.9;',
+    }));
+    commit('alice', 'Lower the shipping price');
+    repo.gitAllowFail('merge', 'feature/discount');
     return repo;
   },
 };

@@ -64,7 +64,7 @@ Three layers. Only the outermost one imports `vscode`.
 - **`VscodeHost.ts`** — implements `Host` with VSCode dialogs and manages the diff/merge `WebviewPanel`s.
 - **`webviews.ts`** — `connectWebview` and `ControllerViewProvider` (sidebar and bottom-panel views).
 - **`extension.ts`** — activation, commands, file watchers (`.git` state files → refresh everything; worktree files → refresh status).
-- **`replaceSourceControl.ts`** — on first activation, moves every view of the built-in Source Control container (plus views other extensions put there, and Cursor's Agent Review) to the `git-plus-scm` panel container with `vscode.moveViews`; an empty container loses its side bar icon. Runs once (`globalState`). Cursor does not pin extension icons and has no command for it, so the user is told how to pin K-Git.
+- **`replaceSourceControl.ts`** — on first activation, asks whether to move the built-in Source Control away; if the user agrees, moves every view of the built-in Source Control container (plus views other extensions put there, and Cursor's Agent Review) to the `git-plus-scm` panel container with `vscode.moveViews`; an empty container loses its side bar icon. Asks once (`globalState`); a declined or dismissed question is not repeated. Cursor does not pin extension icons and has no command for it, so the user is told how to pin K-Git.
 - **`src/utils/webviewHelper.ts`** — loads built HTML, rewrites asset paths, injects CSP and nonces.
 
 ### Webview (React + Vite) — `webview-ui/src/`

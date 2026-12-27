@@ -307,7 +307,9 @@ export const zhCn: Record<string, string> = {
   '{0} d ago': '{0} 天前',
   '{0} h ago': '{0} 小时前',
   '{0} min ago': '{0} 分钟前',
-  // 首次启动时收起源代码管理
+  // 首次启动时询问要不要收起源代码管理
+  'Move': '移动',
+  'Move the built-in Source Control to the bottom panel, so that K-Git is the only Git icon in the side bar? "View: Reset View Locations" brings it back.': '要把编辑器自带的源代码管理移到底部面板，让侧边栏只留 K-Git 一个 Git 图标吗？想恢复时运行“重置视图位置”（View: Reset View Locations）。',
+  'No Thanks': '不用了',
   'Source Control moved to the bottom panel. To keep K-Git in the side bar, right-click its icon and choose "Keep \'K-Git\'".': '源代码管理已移到底部面板。想让 K-Git 一直留在侧边栏，请右键它的图标，选择“保留 K-Git”（英文菜单是 Keep \'K-Git\'）。',
-  'Source Control moved to the bottom panel. Use the K-Git icon in the side bar instead.': '源代码管理已移到底部面板，请改用侧边栏的 K-Git 图标。',
 };

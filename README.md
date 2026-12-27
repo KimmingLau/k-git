@@ -6,6 +6,8 @@ K-Git is a small Git extension for VS Code and Cursor. It puts everyday Git work
 
 It is a personal project and still has rough edges. If something does not work well for you, please [open an issue](https://github.com/KimmingLau/k-git/issues). Suggestions are very welcome.
 
+![K-Git with the commit panel, a side-by-side diff and Git Log](docs/images/overview-en.png)
+
 ## Features
 
 - **Commit panel**: check the files you want to commit, or only some of the changes inside a file. Supports amend, sign-off and previous commit messages.
@@ -19,6 +21,20 @@ It is a personal project and still has rough edges. If something does not work w
 
 The interface follows your editor's theme and is available in English and Simplified Chinese.
 
+### Commit only part of a file
+
+Check the changes you want, write a message, and commit. The rest stays in your working tree.
+
+![Checking one change in a file and committing it](docs/images/partial-commit-en.gif)
+
+### Git Log
+
+![Commit graph with branches, tags and commit details](docs/images/git-log-en.png)
+
+### Merge editor
+
+![Three panes showing your version, the result and their version](docs/images/merge-editor-en.png)
+
 ## Getting started
 
 You need [Git](https://git-scm.com/) installed. Open a folder that contains a Git repository, then:
@@ -29,7 +45,7 @@ You need [Git](https://git-scm.com/) installed. Open a folder that contains a Gi
 | Git Log in the bottom panel | Commit graph and history (`Ctrl+Alt+L`, macOS `Cmd+Alt+L`) |
 | K-Git submenu when you right-click a file | Annotate, history, compare, roll back |
 
-**About the first launch:** the first time you open a Git project, K-Git moves the built-in Source Control view, including views other extensions put there, to the bottom panel. This happens only once. To undo it, run `View: Reset View Locations` from the Command Palette. This also resets any other views you have moved.
+**About the first launch:** the first time you open a Git project, K-Git asks whether to move the built-in Source Control view, including views other extensions put there, to the bottom panel. Nothing moves unless you agree, and it asks only once. To undo the move, run `View: Reset View Locations` from the Command Palette. This also resets any other views you have moved.
 
 In Cursor, the K-Git icon may not be pinned by default. Right-click it and choose "Keep 'K-Git'".
 
@@ -74,6 +90,8 @@ K-Git 是一个用于 VS Code 和 Cursor 的 Git 小扩展，把提交、看历�
 
 这是一个个人项目，还有不少不完善的地方。如果用着不顺手，欢迎[提 issue](https://github.com/KimmingLau/k-git/issues) 告诉我，也非常欢迎各种建议。
 
+![K-Git 的提交面板、并排 Diff 和 Git Log](docs/images/overview-zh-cn.png)
+
 ## 功能
 
 - **提交面板**：勾选要提交的文件，也可以只提交文件里的某几处改动。支持 Amend、Sign-off 和历史提交说明。
@@ -87,6 +105,20 @@ K-Git 是一个用于 VS Code 和 Cursor 的 Git 小扩展，把提交、看历�
 
 界面跟随编辑器的主题，支持英文和简体中文。
 
+### 只提交文件里的一部分改动
+
+勾选想提交的改动，写好说明再提交，其余改动会留在工作区。
+
+![勾选文件里的一处改动并提交](docs/images/partial-commit-zh-cn.gif)
+
+### Git Log
+
+![提交图、分支、Tag 和提交详情](docs/images/git-log-zh-cn.png)
+
+### 合并编辑器
+
+![三栏分别是我的版本、合并结果和对方的版本](docs/images/merge-editor-zh-cn.png)
+
 ## 开始使用
 
 需要先安装 [Git](https://git-scm.com/)。打开一个包含 Git 仓库的文件夹，然后：
@@ -97,7 +129,7 @@ K-Git 是一个用于 VS Code 和 Cursor 的 Git 小扩展，把提交、看历�
 | 底部面板的 Git Log | 提交图和历史（`Ctrl+Alt+L`，macOS 为 `Cmd+Alt+L`） |
 | 右键点击文件，K-Git 子菜单 | 标注、历史、比较、回滚 |
 
-**关于首次启动：** 第一次打开 Git 项目时，K-Git 会把编辑器自带的“源代码管理”视图（包括其他扩展放在里面的视图）移到底部面板，只移动这一次。想恢复原样，可以在命令面板运行 `View: Reset View Locations`（重置视图位置），其他手动移动过的视图也会一起还原。
+**关于首次启动：** 第一次打开 Git 项目时，K-Git 会问你要不要把编辑器自带的“源代码管理”视图（包括其他扩展放在里面的视图）移到底部面板。你同意才会移动，而且只问一次。移动后想恢复原样，可以在命令面板运行 `View: Reset View Locations`（重置视图位置），其他手动移动过的视图也会一起还原。
 
 在 Cursor 里，K-Git 图标默认可能没有固定。右键点击图标，选择“Keep 'K-Git'”即可。
 
