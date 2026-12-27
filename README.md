@@ -1,134 +1,133 @@
 # K-Git
 
-VS Code / Cursor 扩展：把 IntelliJ IDEA 的 Git 使用体验带到编辑器里。界面跟随编辑器的语言（中文、英文）和主题。
+**English** | [简体中文](#简体中文)
+
+K-Git is a small Git extension for VS Code and Cursor. It puts everyday Git work (committing, browsing history, managing branches, resolving conflicts) into a few simple panels.
+
+It is a personal project and still has rough edges. If something does not work well for you, please [open an issue](https://github.com/KimmingLau/k-git/issues). Suggestions are very welcome.
+
+## Features
+
+- **Commit panel**: check the files you want to commit, or only some of the changes inside a file. Supports amend, sign-off and previous commit messages.
+- **Diff viewer**: side-by-side or unified view with syntax highlighting. Local changes can be edited or reverted in place.
+- **Git Log**: a commit graph you can filter by branch, author, date, text or hash, with cherry-pick, revert and reset.
+- **Branches, tags and stashes**: search, favorite, create, switch, merge, rebase and compare branches; manage tags and stashes.
+- **Remotes**: fetch, pull, update and push. You see what will be pushed before it happens.
+- **Merge editor**: three panes for resolving conflicts. Changes that do not conflict are merged for you.
+- **Commit history editing**: undo, reword, fixup, squash, drop, and interactive rebase.
+- **File history**: Git Blame annotations, history of a file or a selection, and comparison with a branch or tag.
+
+The interface follows your editor's theme and is available in English and Simplified Chinese.
+
+## Getting started
+
+You need [Git](https://git-scm.com/) installed. Open a folder that contains a Git repository, then:
+
+| Where | What |
+|---|---|
+| K-Git icon in the activity bar | Commit panel and branches (`Ctrl+Alt+K`, macOS `Cmd+Alt+K`) |
+| Git Log in the bottom panel | Commit graph and history (`Ctrl+Alt+L`, macOS `Cmd+Alt+L`) |
+| K-Git submenu when you right-click a file | Annotate, history, compare, roll back |
+
+**About the first launch:** the first time you open a Git project, K-Git moves the built-in Source Control view, including views other extensions put there, to the bottom panel. This happens only once. To undo it, run `View: Reset View Locations` from the Command Palette. This also resets any other views you have moved.
+
+In Cursor, the K-Git icon may not be pinned by default. Right-click it and choose "Keep 'K-Git'".
+
+## Settings
+
+| Setting | Default | Description |
+|---|---|---|
+| `git-plus.uiStyle` | `rounded` | Look of the panels: `rounded` (compact) or `capsule` (larger radii, roomier) |
+| `git-plus.maxLogEntries` | `1000` | Number of commits Git Log loads at a time |
+| `git-plus.showAllBranches` | `true` | Show all branches in Git Log |
+| `git-plus.dateFormat` | `absolute` | Show commit times as dates (`absolute`) or as "3 d ago" (`relative`) |
+| `git-plus.updateMethod` | `merge` | Bring in remote commits with `merge` or `rebase` |
+| `git-plus.protectedBranches` | `main`, `master` | Branches that are never offered a force push |
+| `git-plus.autoFetchInterval` | `0` | Fetch in the background every this many minutes; `0` turns it off. Reload the window to apply |
+| `git-plus.commitMessage.subjectLimit` | `72` | Warn when the first line of a commit message is longer than this; `0` turns it off |
+| `git-plus.commitMessage.blankLineAfterSubject` | `true` | Warn when the first line is not followed by a blank line |
+
+## Known limitations
+
+- With several repositories in a workspace, K-Git shows one at a time. You can switch between them in the panels.
+- History that contains merge commits cannot be edited with interactive rebase.
+
+## Contributing
+
+Issues and pull requests are appreciated. See the [development notes](docs/development.md) (in Chinese) for how to build and test.
+
+## Acknowledgements
+
+K-Git is built on the work of these open-source projects, with thanks to their authors: [CodeMirror](https://codemirror.net/), [React](https://react.dev/), [Zustand](https://github.com/pmndrs/zustand) and [TanStack Virtual](https://tanstack.com/virtual) (MIT), [Codicons](https://github.com/microsoft/vscode-codicons) by Microsoft ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and an icon from [Feather](https://github.com/feathericons/feather) (MIT).
+
+## License
+
+[MIT](LICENSE)
+
+---
+
+# 简体中文
+
+[English](#k-git) | **简体中文**
+
+K-Git 是一个用于 VS Code 和 Cursor 的 Git 小扩展，把提交、看历史、管理分支、解决冲突这些日常操作放进几个简单的面板里。
+
+这是一个个人项目，还有不少不完善的地方。如果用着不顺手，欢迎[提 issue](https://github.com/KimmingLau/k-git/issues) 告诉我，也非常欢迎各种建议。
 
 ## 功能
 
-| 功能 | 说明 |
+- **提交面板**：勾选要提交的文件，也可以只提交文件里的某几处改动。支持 Amend、Sign-off 和历史提交说明。
+- **Diff**：并排或单栏显示，带语法高亮。本地改动可以直接编辑或撤销。
+- **Git Log**：提交图，可以按分支、作者、日期、文字或提交号过滤，支持 Cherry-Pick、Revert 和 Reset。
+- **分支、Tag 和 Stash**：搜索、收藏、新建、切换、合并、Rebase 和比较分支，管理 Tag 和 Stash。
+- **远程**：Fetch、拉取、更新和推送，推送前会先列出要推送的内容。
+- **合并编辑器**：用三栏界面解决冲突，没有冲突的改动会自动合并。
+- **整理提交历史**：撤销提交、修改提交说明、Fixup、Squash、删除提交和交互式 Rebase。
+- **文件历史**：Git Blame 标注、文件或选中部分的历史、与分支或 Tag 比较。
+
+界面跟随编辑器的主题，支持英文和简体中文。
+
+## 开始使用
+
+需要先安装 [Git](https://git-scm.com/)。打开一个包含 Git 仓库的文件夹，然后：
+
+| 位置 | 内容 |
 |---|---|
-| 提交面板 | 改动按目录树或列表显示；勾选只是标记，提交时只提交勾选的文件；可以只提交文件里的某几块改动；Amend、Sign-off、历史提交说明；回滚、加入 .gitignore |
-| Diff | 并排或单栏，语法高亮，字符级差异；本地改动可以直接编辑；每块改动可以单独勾选或撤销 |
-| Git Log | 提交图，按分支、作者、日期、文字或提交号过滤；看提交详情和改动；Cherry-Pick、Revert、Reset、新建分支和 Tag |
-| 改写历史 | 撤销提交、修改提交说明、Fixup、Squash、删除提交、交互式 Rebase（调整顺序、压缩、改说明） |
-| 分支 | 分支树（搜索、收藏），切换、新建、改名、删除、合并、Rebase、比较；状态栏可以切换分支 |
-| 远程 | 推送（先确认推什么，强制推送用 `--force-with-lease`）、拉取、更新项目、Fetch |
-| Stash 和 Tag | 存入、应用、删除、从 Stash 建分支；Tag 的创建、删除、推送 |
-| 合并冲突 | 三栏合并编辑器（我的、结果、对方），没有冲突的改动自动合并；也可以整个文件接受某一边 |
-| 标注和历史 | Annotate（Git Blame）、文件历史、选中部分的历史、与分支或 Tag 比较 |
-| 多仓库 | 工作区里有多个仓库或子模块时，可以在提交面板和 Git Log 里切换当前仓库 |
+| 活动栏的 K-Git 图标 | 提交面板和分支（`Ctrl+Alt+K`，macOS 为 `Cmd+Alt+K`） |
+| 底部面板的 Git Log | 提交图和历史（`Ctrl+Alt+L`，macOS 为 `Cmd+Alt+L`） |
+| 右键点击文件，K-Git 子菜单 | 标注、历史、比较、回滚 |
 
-入口：活动栏的 K-Git 图标（提交面板和分支）、底部面板的 Git Log、编辑器和资源管理器右键菜单里的 K-Git 子菜单。
+**关于首次启动：** 第一次打开 Git 项目时，K-Git 会把编辑器自带的“源代码管理”视图（包括其他扩展放在里面的视图）移到底部面板，只移动这一次。想恢复原样，可以在命令面板运行 `View: Reset View Locations`（重置视图位置），其他手动移动过的视图也会一起还原。
 
-安装后第一次打开 Git 项目时，K-Git 会把编辑器自带的“源代码管理”（包括 GitLens 等扩展放在里面的视图）移到底部面板，左侧只留 K-Git 一个 Git 入口。只做一次。
-
-- Cursor 默认不固定扩展的图标：右键 K-Git 图标，选择“Keep 'K-Git'”。
-- 想恢复原样：在命令面板运行 `View: Reset View Locations`（重置视图位置）。所有手动移动过的视图都会一起还原。
+在 Cursor 里，K-Git 图标默认可能没有固定。右键点击图标，选择“Keep 'K-Git'”即可。
 
 ## 设置项
 
 | 设置 | 默认值 | 说明 |
 |---|---|---|
-| `git-plus.uiStyle` | rounded | 界面风格：rounded 圆润（小圆角、圆角方形按钮、行距紧凑），capsule 胶囊（大圆角、胶囊形按钮、行距宽松）。改了立即生效 |
-| `git-plus.maxLogEntries` | 1000 | Git Log 每次加载多少个提交 |
-| `git-plus.showAllBranches` | true | Git Log 是否显示所有分支 |
-| `git-plus.dateFormat` | absolute | Git Log 的时间显示成具体日期，还是"3 天前"这种（relative） |
-| `git-plus.updateMethod` | merge | 更新项目和更新分支时用 merge 还是 rebase |
-| `git-plus.protectedBranches` | main、master | 这些分支不提供强制推送 |
-| `git-plus.autoFetchInterval` | 0 | 每隔多少分钟在后台 Fetch 一次，0 表示关闭 |
-| `git-plus.commitMessage.subjectLimit` | 72 | 提交说明第一行超过这个长度时提醒，0 表示不检查 |
-| `git-plus.commitMessage.blankLineAfterSubject` | true | 第一行后面没有空行时提醒 |
+| `git-plus.uiStyle` | `rounded` | 界面风格：`rounded`（圆润、紧凑）或 `capsule`（大圆角、宽松） |
+| `git-plus.maxLogEntries` | `1000` | Git Log 每次加载多少个提交 |
+| `git-plus.showAllBranches` | `true` | Git Log 是否显示所有分支 |
+| `git-plus.dateFormat` | `absolute` | 提交时间显示为具体日期（`absolute`）或“3 天前”（`relative`） |
+| `git-plus.updateMethod` | `merge` | 用 `merge` 还是 `rebase` 并入远程提交 |
+| `git-plus.protectedBranches` | `main`、`master` | 不提供强制推送的分支 |
+| `git-plus.autoFetchInterval` | `0` | 每隔多少分钟在后台 Fetch 一次，`0` 表示关闭。重新加载窗口后生效 |
+| `git-plus.commitMessage.subjectLimit` | `72` | 提交说明第一行超过这个长度时提醒，`0` 表示不检查 |
+| `git-plus.commitMessage.blankLineAfterSubject` | `true` | 提交说明第一行后面没有空行时提醒 |
 
-## 前置要求
+## 已知限制
 
-- [Node.js](https://nodejs.org/)（建议当前 LTS）
-- npm（随 Node 安装）
-- [Visual Studio Code](https://code.visualstudio.com/)（开发与本机调试时使用）
+- 工作区里有多个仓库时，一次只显示其中一个，可以在面板里切换。
+- 包含合并提交的历史，不能用交互式 Rebase 整理。
 
-## 本地安装依赖
+## 参与贡献
 
-在项目根目录执行：
+欢迎提 issue 和 Pull Request。构建和测试方法见[开发说明](docs/development.md)。
 
-```bash
-npm install
-```
+## 致谢
 
-Webview 前端在 `webview-ui/` 下为独立包，首次构建或克隆仓库后需要再安装一次：
+K-Git 的实现离不开这些开源项目，感谢它们的作者：[CodeMirror](https://codemirror.net/)、[React](https://react.dev/)、[Zustand](https://github.com/pmndrs/zustand)、[TanStack Virtual](https://tanstack.com/virtual)（MIT），Microsoft 的 [Codicons](https://github.com/microsoft/vscode-codicons)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)），以及 [Feather](https://github.com/feathericons/feather) 的一个图标（MIT）。
 
-```bash
-cd webview-ui && npm install && cd ..
-```
+## 许可证
 
-（根目录的 `npm run build` 会进入 `webview-ui` 执行构建，若未执行上述步骤，会因缺少依赖而失败。）
-
-## 构建
-
-根目录一键构建扩展主进程与 Webview：
-
-```bash
-npm run build
-```
-
-开发时可使用监听模式（扩展与 Webview 同时 watch）：
-
-```bash
-npm run watch
-```
-
-## 测试与验证
-
-### 自动化测试
-
-```bash
-npm test
-```
-
-用 vitest 对着临时生成的测试仓库真实执行 git 命令（Windows 上约需 3 分钟）。
-
-### 浏览器测试台
-
-```bash
-npm run harness
-```
-
-不启动 VS Code，直接在浏览器 `http://localhost:5199/` 里运行各个界面，背后是真实的控制器和 `.fixtures/` 下的测试仓库。可在页面顶部切换场景和深浅色。
-
-### 静态检查
-
-```bash
-npm run lint
-```
-
-使用 ESLint 检查 `src/` 下的 TypeScript 代码。
-
-### 在 VS Code 中调试扩展
-
-1. 执行 `npm run build`（或 `npm run watch` 保持产物更新）。
-2. 用 VS Code 打开本仓库根目录。
-3. 在「运行与调试」中新建或选用 **Launch Extension** 类配置（类型为 **Extension**），启动调试（通常为 F5）。会打开 **Extension Development Host** 新窗口，在该窗口中打开含 `.git` 的工作区即可验证扩展行为。
-
-若本地尚无 `launch.json`，可在调试面板选择「创建 launch.json」并选用 **VS Code Extension Development** 模板。
-
-## 打包
-
-生成可分发的 `.vsix` 安装包：
-
-```bash
-npm run package
-```
-
-该命令会调用 `@vscode/vsce` 的 `vsce package`。发布前会通过 `vscode:prepublish` 自动执行 `npm run build`，因此一般无需先手动 `build`。
-
-产物为当前目录下的 `vscode-k-git-0.x.x.vsix`（版本号与 `package.json` 中 `version` 一致）。
-
-在 VS Code 中安装本地包：**Extensions** → 右上角 `…` → **Install from VSIX…**，选择上述文件。
-
-## 脚本一览
-
-| 命令 | 说明 |
-|------|------|
-| `npm run build` | 构建扩展 + Webview |
-| `npm run watch` | 开发监听 |
-| `npm run lint` | ESLint 检查 |
-| `npm test` | 自动化测试 |
-| `npm run harness` | 浏览器测试台 |
-| `npm run package` | 打 `.vsix` 包 |
+[MIT](LICENSE)

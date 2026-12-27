@@ -1,9 +1,11 @@
 {
   "name": "vscode-k-git",
   "displayName": "K-Git",
-  "description": "IntelliJ-style Git for VSCode: commit panel with per-chunk commits, log graph, branches, 3-pane merge editor, interactive rebase, annotate",
+  "description": "A small Git extension: commit panel with partial commits, log graph, branches, 3-pane merge editor, interactive rebase and file history",
   "version": "0.2.1",
-  "publisher": "git-plus",
+  "publisher": "KimmingLau",
+  "license": "MIT",
+  "icon": "media/icon.png",
   "engines": {
     "vscode": "^1.85.0"
   },
