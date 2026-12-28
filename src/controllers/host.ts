@@ -38,8 +38,8 @@ export interface Host {
   getState<T>(key: string, fallback: T): T;
   /** 保存按工作区长期记住的小数据 */
   setState(key: string, value: unknown): void;
-  /** 把某个界面显示出来；diff、merge、rebase 界面可以带标题 */
-  revealView(view: ViewName, title?: string): Promise<void>;
-  /** 关闭 diff、merge 或 rebase 界面 */
+  /** 把某个界面显示出来；diff、merge、rebase 界面可以带标题。keepFocus 为 true 时键盘焦点留在原来的界面（只对 diff、merge、rebase 有效） */
+  revealView(view: ViewName, title?: string, keepFocus?: boolean): Promise<void>;
+  /** 关闭 diff、merge、rebase 界面，或 Git Log 的独立窗口 */
   closeView(view: ViewName): void;
 }

@@ -19,6 +19,18 @@ export class LogController extends Controller {
   /** 详情面板里正在显示的文件列表，用于在 diff 里切换上一个/下一个文件 */
   private shownFiles: { source: string; files: ChangedFile[] } = { source: '', files: [] };
   private currentFilePath = '';
+  private isInWindow = false;
+
+  /** Git Log 是否在独立窗口里 */
+  get inWindow(): boolean {
+    return this.isInWindow;
+  }
+
+  /** Git Log 移到了独立窗口，或回到了底部面板 */
+  setInWindow(inWindow: boolean): void {
+    this.isInWindow = inWindow;
+    this.app.sidebar.sendLogInWindow();
+  }
 
   /** 正在只看哪个分支或 tag 的提交；没有按分支过滤时是 undefined */
   get shownBranch(): string | undefined {
@@ -66,7 +78,7 @@ export class LogController extends Controller {
     this.app.sidebar.sendLogBranch();
     this.send({ type: 'setLoading', loading: true });
     try {
-      const [{ commits, hasMore }, branchList, userName] = await Promise.all([
+      const [{ commits, hasMore }, branchList, userName, refs] = await Promise.all([
         getLog(repository.git, {
           ...this.filters,
           // 看单个文件的历史时跟着重命名往前追；目录不行
@@ -76,8 +88,11 @@ export class LogController extends Controller {
         }),
         branches.getBranches(repository.git),
         getUserName(repository.git),
+        // 独立窗口里带着分支区，要多读 tag、stash 和收藏
+        this.isInWindow ? this.app.refs.load(repository) : undefined,
       ]);
       this.sendRepositories();
+      if (refs) this.send({ type: 'loadRefs', ...refs });
       this.send({ type: 'loadBranches', branches: branchList });
       this.send({
         type: 'loadCommits', commits: GraphLayout.assignLanes(commits), hasMore, filters: this.filters, userName,
@@ -103,6 +118,17 @@ export class LogController extends Controller {
       case 'loadMoreCommits':
         this.limit += host.setting('maxLogEntries', 1000);
         await this.refresh();
+        return;
+      case 'closeLogWindow':
+        host.closeView('log');
+        await host.revealView('log');
+        return;
+      // 独立窗口里的分支区：操作和侧边栏里的完全一样，交给它处理
+      case 'branchAction':
+      case 'tagAction':
+      case 'stashAction':
+      case 'repoAction':
+        await this.app.sidebar.receive(message);
         return;
       case 'getCommitDetail': {
         const detail = await getCommitDetail(git, message.hash);
@@ -183,7 +209,8 @@ export class LogController extends Controller {
   private async openDiff(repository: Repository, source: string, filePath: string): Promise<void> {
     this.currentFilePath = filePath;
     const oldPath = this.shownFiles.files.find(file => file.path === filePath)?.oldPath;
-    await this.app.diff.show(repository, source, filePath, direction => this.navigate(repository, direction), oldPath);
+    // 日志在另一个屏幕时，焦点留在那边，可以接着切换文件
+    await this.app.diff.show(repository, source, filePath, direction => this.navigate(repository, direction), oldPath, this.isInWindow);
   }
 
   /** 在详情面板列出的文件之间切换上一个或下一个 */

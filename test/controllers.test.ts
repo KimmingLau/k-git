@@ -12,7 +12,7 @@ import { useScenario } from './helpers';
 class FakeHost implements Host {
   infos: string[] = [];
   errors: string[] = [];
-  revealed: Array<{ view: ViewName; title?: string }> = [];
+  revealed: Array<{ view: ViewName; title?: string; keepFocus?: boolean }> = [];
   closed: ViewName[] = [];
   opened: Array<{ path: string; line?: number }> = [];
   confirmAnswer = true;
@@ -38,7 +38,7 @@ class FakeHost implements Host {
   private readonly state = new Map<string, unknown>();
   getState<T>(key: string, fallback: T) { return (this.state.get(key) as T | undefined) ?? fallback; }
   setState(key: string, value: unknown) { this.state.set(key, value); }
-  async revealView(view: ViewName, title?: string) { this.revealed.push({ view, title }); }
+  async revealView(view: ViewName, title?: string, keepFocus?: boolean) { this.revealed.push({ view, title, keepFocus }); }
   closeView(view: ViewName) { this.closed.push(view); }
 }
 
@@ -230,7 +230,7 @@ describe('SidebarController', () => {
     const { app, host, last } = await setup('dirty');
     await app.sidebar.receive({ type: 'ready' });
     await app.sidebar.receive({ type: 'showChangeDiff', path: 'src/main.ts' });
-    expect(host.revealed.pop()).toEqual({ view: 'diff', title: 'main.ts (Local changes)' });
+    expect(host.revealed.pop()).toEqual({ view: 'diff', title: 'main.ts (Local changes)', keepFocus: false });
     const loaded = last('diff', 'loadDiff')!;
     expect(loaded).toMatchObject({ path: 'src/main.ts', source: 'LOCAL', originalLabel: 'HEAD', editable: true, selection: { state: 'none' } });
     expect(loaded.content).toEqual({
@@ -356,6 +356,55 @@ describe('LogController', () => {
     await app.diff.receive({ type: 'openAdjacentFileDiff', direction: 'next' });
     expect(last('diff', 'loadDiff')?.path).toBe('added.txt');
     expect(last('log', 'selectFile')).toEqual({ type: 'selectFile', path: 'added.txt' });
+  });
+});
+
+describe('Git Log 在独立窗口里', () => {
+  it('打开后侧边栏不再显示分支区，分支、tag、stash 发给日志窗口；关掉后还原', async () => {
+    const { app, received, last } = await setup('branchy');
+    await app.refreshAll();
+    expect(last('sidebar', 'setLogInWindow')?.inWindow).toBe(false);
+    expect(last('log', 'loadRefs')).toBeUndefined();
+
+    app.log.setInWindow(true);
+    expect(last('sidebar', 'setLogInWindow')?.inWindow).toBe(true);
+    await app.log.receive({ type: 'ready' });
+    expect(last('log', 'loadRefs')?.branches.map(branch => branch.name)).toContain('develop');
+
+    app.log.setInWindow(false);
+    expect(last('sidebar', 'setLogInWindow')?.inWindow).toBe(false);
+    received.log.length = 0;
+    await app.log.receive({ type: 'ready' });
+    expect(last('log', 'loadRefs')).toBeUndefined();
+  });
+
+  it('日志窗口的分支区能执行分支操作，操作后两边都刷新', async () => {
+    const { app, last } = await setup('branchy');
+    app.log.setInWindow(true);
+    await app.log.receive({ type: 'branchAction', action: 'toggleFavorite', name: 'develop', remote: false });
+    expect(last('log', 'loadRefs')?.favorites).toEqual(['develop']);
+    expect(last('sidebar', 'loadRefs')?.favorites).toEqual(['develop']);
+  });
+
+  it('从日志窗口打开 diff 时焦点留在日志窗口；日志在底部面板时照常切到 diff', async () => {
+    const { app, host, repo, last } = await setup('linear');
+    const head = repo.git('rev-parse', 'HEAD').trim();
+    await app.log.receive({ type: 'getCommitDetail', hash: head });
+    const file = last('log', 'loadCommitDetail')!.detail.files[0].path;
+
+    await app.log.receive({ type: 'getFileDiff', hash: head, path: file });
+    expect(host.revealed.pop()).toMatchObject({ view: 'diff', keepFocus: false });
+    app.log.setInWindow(true);
+    await app.log.receive({ type: 'getFileDiff', hash: head, path: file });
+    expect(host.revealed.pop()).toMatchObject({ view: 'diff', keepFocus: true });
+  });
+
+  it('点“移回这里”：关掉独立窗口并显示底部面板', async () => {
+    const { app, host } = await setup('linear');
+    app.log.setInWindow(true);
+    await app.log.receive({ type: 'closeLogWindow' });
+    expect(host.closed).toEqual(['log']);
+    expect(host.revealed.pop()?.view).toBe('log');
   });
 });
 

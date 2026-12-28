@@ -12,7 +12,7 @@ It is a personal project and still has rough edges. If something does not work w
 
 - **Commit panel**: check the files you want to commit, or only some of the changes inside a file. Supports amend, sign-off and previous commit messages.
 - **Diff viewer**: side-by-side or unified view with syntax highlighting. Local changes can be edited or reverted in place.
-- **Git Log**: a commit graph you can filter by branch, author, date, text or hash, with cherry-pick, revert and reset.
+- **Git Log**: a commit graph you can filter by branch, author, date, text or hash, with cherry-pick, revert and reset. It can also be opened in its own window for a second screen.
 - **Branches, tags and stashes**: search, favorite, create, switch, merge, rebase and compare branches; manage tags and stashes.
 - **Remotes**: fetch, pull, update and push. You see what will be pushed before it happens.
 - **Merge editor**: three panes for resolving conflicts. Changes that do not conflict are merged for you.
@@ -96,7 +96,7 @@ K-Git 是一个用于 VS Code 和 Cursor 的 Git 小扩展，把提交、看历�
 
 - **提交面板**：勾选要提交的文件，也可以只提交文件里的某几处改动。支持 Amend、Sign-off 和历史提交说明。
 - **Diff**：并排或单栏显示，带语法高亮。本地改动可以直接编辑或撤销。
-- **Git Log**：提交图，可以按分支、作者、日期、文字或提交号过滤，支持 Cherry-Pick、Revert 和 Reset。
+- **Git Log**：提交图，可以按分支、作者、日期、文字或提交号过滤，支持 Cherry-Pick、Revert 和 Reset。也可以在独立窗口中打开，放到第二个屏幕上。
 - **分支、Tag 和 Stash**：搜索、收藏、新建、切换、合并、Rebase 和比较分支，管理 Tag 和 Stash。
 - **远程**：Fetch、拉取、更新和推送，推送前会先列出要推送的内容。
 - **合并编辑器**：用三栏界面解决冲突，没有冲突的改动会自动合并。

@@ -7,8 +7,9 @@ import { getConflictedFiles } from './git/status';
 import { setLocale, t } from './i18n';
 import { Annotator } from './vscode/annotate';
 import { registerFileCommands } from './vscode/fileCommands';
+import { LOG_PANEL_TYPE, LOG_VIEW_ID, LogViews } from './vscode/LogViews';
 import { replaceSourceControl } from './vscode/replaceSourceControl';
-import { LOG_VIEW_ID, SETTINGS_SECTION, SIDEBAR_VIEW_ID, VscodeHost } from './vscode/VscodeHost';
+import { SETTINGS_SECTION, SIDEBAR_VIEW_ID, VscodeHost } from './vscode/VscodeHost';
 import { ControllerViewProvider } from './vscode/webviews';
 
 /** .git 目录里这些文件变了，说明提交、分支或暂存区有变化 */
@@ -27,14 +28,16 @@ export async function activate(context: vscode.ExtensionContext) {
 
   const host = new VscodeHost(context.extensionUri, context.workspaceState);
   const app = new App(repos, host);
-  host.bind(app);
+  const logViews = new LogViews(context.extensionUri, app.log);
+  host.bind(app, logViews);
 
   const viewOptions = { webviewOptions: { retainContextWhenHidden: true } };
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(
       SIDEBAR_VIEW_ID, new ControllerViewProvider(context.extensionUri, 'sidebar', app.sidebar), viewOptions),
-    vscode.window.registerWebviewViewProvider(
-      LOG_VIEW_ID, new ControllerViewProvider(context.extensionUri, 'log', app.log), viewOptions),
+    vscode.window.registerWebviewViewProvider(LOG_VIEW_ID, logViews, viewOptions),
+    // 上次退出时独立窗口还开着的话，编辑器启动后会恢复它
+    vscode.window.registerWebviewPanelSerializer(LOG_PANEL_TYPE, logViews),
   );
 
   for (const repository of repos.all) {
@@ -43,6 +46,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('git-plus.showLog', (branch?: string) => app.log.showBranch(branch)),
+    vscode.commands.registerCommand('git-plus.openLogWindow', () => logViews.openWindow()),
     vscode.commands.registerCommand('git-plus.openCommit', () => host.revealView('sidebar')),
     vscode.commands.registerCommand('git-plus.openMerge', (filePath?: string) => {
       if (repos.active) return app.merge.show(repos.active, filePath);

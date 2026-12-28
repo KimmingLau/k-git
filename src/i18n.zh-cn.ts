@@ -77,6 +77,8 @@ export const zhCn: Record<string, string> = {
   'Rebase in progress. Resolve conflicts, then continue.': '变基进行中。解决冲突后点"继续"。',
   'Rebased onto {0}': '已变基到 {0}',
   'Refresh': '刷新',
+  'Git Log is open in a separate window': 'Git Log 已在独立窗口中打开',
+  'Move Back Here': '移回这里',
   'Remote': '远程',
   'Reset ({0}) to {1}': '已重置（{0}）到 {1}',
   'Reset current branch to {0}': '把当前分支重置到 {0}',

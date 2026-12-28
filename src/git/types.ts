@@ -242,6 +242,12 @@ export interface MessageEnvelope {
 /** 界面风格：rounded 圆润（默认，小圆角、更紧凑），capsule 胶囊（更圆更松） */
 export type UiStyle = 'rounded' | 'capsule';
 
+/**
+ * Git Log 页面显示在哪里：
+ * panel 底部面板；window 独立窗口（带分支区）；moved 日志已移到独立窗口，底部面板只显示提示。
+ */
+export type LogPlace = 'panel' | 'window' | 'moved';
+
 // 扩展 → webview
 export type ExtensionMessage =
   | {
@@ -271,10 +277,12 @@ export type ExtensionMessage =
   /** 在 diff 或合并编辑器里切换了文件：列表里的选中项跟着变 */
   | { type: 'selectFile'; path: string }
   | { type: 'loadBranches'; branches: BranchInfo[] }
-  /** 侧边栏的分支区：分支、tag、stash，以及收藏的分支名 */
+  /** 分支区的内容：分支、tag、stash，以及收藏的分支名。发给侧边栏；Git Log 在独立窗口里时也发给它 */
   | { type: 'loadRefs'; branches: BranchInfo[]; tags: TagInfo[]; stashes: StashInfo[]; favorites: string[] }
   /** Git Log 正在看哪个分支或 tag 的历史，分支区把它显示成选中；没有只看某个分支时不传 */
   | { type: 'setLogBranch'; branch?: string }
+  /** Git Log 是否在独立窗口里；在的话分支区跟着过去，侧边栏只留提交面板 */
+  | { type: 'setLogInWindow'; inWindow: boolean }
   /** 工作区里有哪些仓库，当前是哪个 */
   | { type: 'loadRepositories'; repositories: RepositoryInfo[]; active?: string }
   | { type: 'loadMergeConflict'; conflict: MergeConflict }
@@ -336,6 +344,8 @@ export type WebviewMessage =
   | { type: 'checkout'; ref: string }
   | ({ type: 'getCommits' } & LogFilters)
   | { type: 'loadMoreCommits' }
+  /** 关掉独立窗口，把 Git Log 移回底部面板 */
+  | { type: 'closeLogWindow' }
   | { type: 'getCommitDetail'; hash: string }
   /** hash 可以是提交 hash，或 COMPARE:<hash> 表示该提交和工作区对比 */
   | { type: 'getFileDiff'; hash: string; path: string }

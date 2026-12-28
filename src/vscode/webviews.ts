@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { Controller } from '../controllers/Controller';
+import { LogPlace } from '../git/types';
 import { getWebviewContent } from '../utils/webviewHelper';
 
 /** webview 应用的名字，对应 webview-ui/src 下的目录 */
@@ -11,9 +12,10 @@ export function connectWebview(
   extensionUri: vscode.Uri,
   appName: WebviewAppName,
   controller: Controller,
+  logPlace?: LogPlace,
 ): vscode.Disposable {
   webview.options = { enableScripts: true, localResourceRoots: [extensionUri] };
-  webview.html = getWebviewContent(webview, extensionUri, appName, vscode.env.language, controller.uiStyle);
+  webview.html = getWebviewContent(webview, extensionUri, appName, vscode.env.language, controller.uiStyle, logPlace);
   controller.connect(message => { void webview.postMessage(message); });
   return webview.onDidReceiveMessage(message => controller.receive(message));
 }

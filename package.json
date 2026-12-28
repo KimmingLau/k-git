@@ -24,7 +24,8 @@
     "url": "https://github.com/KimmingLau/k-git"
   },
   "activationEvents": [
-    "workspaceContains:.git"
+    "workspaceContains:.git",
+    "onWebviewPanel:gitPlusLog"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -33,6 +34,11 @@
         "command": "git-plus.showLog",
         "title": "%command.showLog%",
         "icon": "$(git-commit)"
+      },
+      {
+        "command": "git-plus.openLogWindow",
+        "title": "%command.openLogWindow%",
+        "icon": "$(empty-window)"
       },
       {
         "command": "git-plus.openCommit",
@@ -138,6 +144,11 @@
         {
           "command": "git-plus.refreshBranches",
           "when": "view == git-plus.sidebarView",
+          "group": "navigation"
+        },
+        {
+          "command": "git-plus.openLogWindow",
+          "when": "view == git-plus.logView && !git-plus.logInWindow",
           "group": "navigation"
         }
       ],

@@ -12,6 +12,7 @@
 
 **Added**
 
+- Git Log can be opened in its own window, for example on a second screen. Click the window button in the Git Log title bar. The branch list moves with it, and files you click open in the main window.
 - Diff: drag the divider in the side-by-side view to change the width of the two sides. Double-click it to make them equal again.
 - Diff: horizontal scrollbars at the bottom of the side-by-side view.
 - License texts of the third-party software included in the extension.
@@ -69,6 +70,7 @@
 
 **新增**
 
+- Git Log 可以在独立窗口中打开，例如放到第二个屏幕上。点 Git Log 标题栏里的窗口按钮即可。分支区会跟着过去，点文件时在主窗口显示。
 - Diff：并排显示时可以拖动中间的分割线调整左右宽度，双击分割线恢复对半。
 - Diff：并排显示时底部有横向滚动条。
 - 附上插件所含第三方开源软件的许可证全文。

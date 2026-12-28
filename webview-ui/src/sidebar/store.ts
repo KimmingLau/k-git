@@ -18,6 +18,8 @@ interface SidebarState {
   favorites: string[];
   /** Git Log 正在看哪个分支或 tag 的历史 */
   logBranch?: string;
+  /** Git Log 是否在独立窗口里；在的话分支区显示在那边 */
+  logInWindow: boolean;
   /** 工作区里的仓库，以及当前是哪个 */
   repositories: RepositoryInfo[];
   activeRepository?: string;
@@ -26,6 +28,7 @@ interface SidebarState {
   setChanges: (data: Pick<SidebarState, 'changes' | 'operation' | 'branch' | 'conflictLabels' | 'mergeMessage'>) => void;
   setRefs: (refs: Pick<SidebarState, 'branches' | 'tags' | 'stashes' | 'favorites'>) => void;
   setLogBranch: (branch?: string) => void;
+  setLogInWindow: (inWindow: boolean) => void;
   setRepositories: (repositories: RepositoryInfo[], active?: string) => void;
 }
 
@@ -35,10 +38,12 @@ export const useStore = create<SidebarState>(set => ({
   tags: [],
   stashes: [],
   favorites: [],
+  logInWindow: false,
   repositories: [],
   loaded: false,
   setChanges: data => set({ ...data, loaded: true }),
   setRefs: refs => set(refs),
   setLogBranch: logBranch => set({ logBranch }),
+  setLogInWindow: logInWindow => set({ logInWindow }),
   setRepositories: (repositories, activeRepository) => set({ repositories, activeRepository }),
 }));

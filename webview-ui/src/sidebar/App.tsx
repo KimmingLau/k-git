@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
+import BranchSection from '../shared/BranchSection';
 import { ExtensionMessage } from '../shared/types';
 import { useDragResize } from '../shared/ui';
 import { onMessage, postMessage } from '../shared/vscodeApi';
-import BranchSection from './BranchSection';
 import CommitPanel from './CommitPanel';
 import { useStore } from './store';
 
@@ -10,7 +10,8 @@ import { useStore } from './store';
 const MIN_BRANCH_HEIGHT = 140;
 
 export default function App() {
-  const { setChanges, setRefs, setLogBranch, setRepositories } = useStore();
+  const { branches, tags, stashes, favorites, logBranch, logInWindow } = useStore();
+  const { setChanges, setRefs, setLogBranch, setLogInWindow, setRepositories } = useStore();
   // 上半部分是提交面板，下半部分是分支；中间的分隔条可以拖动
   const commitPaneRef = useRef<HTMLDivElement>(null);
   const commitPane = useDragResize(Math.round(window.innerHeight * 0.62), {
@@ -36,6 +37,8 @@ export default function App() {
         setRefs({ branches: message.branches, tags: message.tags, stashes: message.stashes, favorites: message.favorites });
       } else if (message.type === 'setLogBranch') {
         setLogBranch(message.branch);
+      } else if (message.type === 'setLogInWindow') {
+        setLogInWindow(message.inWindow);
       }
     });
     postMessage({ type: 'ready' });
@@ -44,13 +47,17 @@ export default function App() {
 
   return (
     <div className="sidebar-root">
-      <div className="commit-pane" ref={commitPaneRef} style={{ height: commitPane.size }}>
+      <div className={`commit-pane${logInWindow ? ' is-alone' : ''}`} ref={commitPaneRef} style={logInWindow ? undefined : { height: commitPane.size }}>
         <CommitPanel />
       </div>
-      <div className="resize-handle" onMouseDown={commitPane.onMouseDown} />
-      <div className="branch-pane">
-        <BranchSection />
-      </div>
+      {!logInWindow && (
+        <>
+          <div className="resize-handle" onMouseDown={commitPane.onMouseDown} />
+          <div className="branch-pane">
+            <BranchSection branches={branches} tags={tags} stashes={stashes} favorites={favorites} logBranch={logBranch} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

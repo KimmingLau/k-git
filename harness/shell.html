@@ -72,6 +72,7 @@
     <button id="toggle-theme">切换深浅色</button>
     <button id="toggle-locale">中 / En</button>
     <button id="toggle-style">圆润 / 胶囊</button>
+    <button id="toggle-log-window">日志独立窗口</button>
     <span id="progress"></span>
     <span id="repo-path"></span>
   </div>
@@ -89,8 +90,15 @@
   const byId = id => document.getElementById(id);
   const viewUrl = view => `/view/${view}?theme=${theme}`;
 
-  function mountFixed(view) {
-    byId(view).innerHTML = `<iframe id="frame-${view}" src="${viewUrl(view)}"></iframe>`;
+  function mountFixed(view, place = 'panel') {
+    byId(view).innerHTML = `<iframe id="frame-${view}" src="${viewUrl(view)}&place=${place}"></iframe>`;
+  }
+
+  // 日志的独立窗口用编辑区的一个标签页代替；底部换成提示
+  function showLogWindow(inWindow) {
+    mountFixed('log', inWindow ? 'moved' : 'panel');
+    if (inWindow) revealView('logWindow', 'Git Log（独立窗口）');
+    else closeView('logWindow');
   }
 
   // ── 编辑区的标签页（diff / merge），模仿 VSCode 打开和关闭面板 ──
@@ -116,7 +124,7 @@
     if (!tabs.has(view)) {
       const frame = document.createElement('iframe');
       frame.id = `frame-${view}`;
-      frame.src = viewUrl(view);
+      frame.src = view === 'logWindow' ? `${viewUrl('log')}&place=window` : viewUrl(view);
       byId('panes').appendChild(frame);
     }
     tabs.set(view, title || tabs.get(view) || view);
@@ -196,6 +204,7 @@
     const event = JSON.parse(message.data);
     if (event.kind === 'toast') toast(event.level, event.message);
     else if (event.kind === 'reveal') revealView(event.view, event.title);
+    else if (event.kind === 'logWindow') showLogWindow(event.inWindow);
     else if (event.kind === 'close') closeView(event.view);
     else if (event.kind === 'progress') byId('progress').textContent = event.running ? `⏳ ${event.title}` : '';
     else openDialog(event);
@@ -227,6 +236,8 @@
     await fetch(`/locale?value=${info.locale === 'en' ? 'zh-cn' : 'en'}`, { method: 'POST' });
     location.reload();
   };
+
+  byId('toggle-log-window').onclick = () => fetch('/log-window', { method: 'POST' });
 
   byId('toggle-style').onclick = () => fetch('/style', { method: 'POST' });
 

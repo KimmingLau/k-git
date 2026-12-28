@@ -1,10 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { buildFileTree } from '../../../src/git/fileTree';
-import { t } from '../shared/i18n';
-import { BranchAction, BranchInfo, StashInfo, TagInfo } from '../shared/types';
-import { Icon, IconButton, MenuEntry, useContextMenu, useRowVirtualizer } from '../shared/ui';
-import { postMessage } from '../shared/vscodeApi';
-import { useStore } from './store';
+import './branchSection.css';
+import { t } from './i18n';
+import { BranchAction, BranchInfo, StashInfo, TagInfo } from './types';
+import { Icon, IconButton, MenuEntry, useContextMenu, useRowVirtualizer } from './ui';
+import { postMessage } from './vscodeApi';
 
 type GroupId = 'favorites' | 'local' | 'remote' | 'tags' | 'stashes';
 
@@ -24,8 +24,18 @@ const GROUP_LABELS: Record<GroupId, () => string> = {
   stashes: () => t('Stashes'),
 };
 
-export default function BranchSection() {
-  const { branches, tags, stashes, favorites, logBranch } = useStore();
+interface BranchSectionProps {
+  branches: BranchInfo[];
+  tags: TagInfo[];
+  stashes: StashInfo[];
+  /** 收藏的分支名 */
+  favorites: string[];
+  /** Git Log 正在看哪个分支或 tag 的历史，显示成选中 */
+  logBranch?: string;
+}
+
+/** 分支区：分支、tag、stash 的列表和操作。平时在侧边栏，Git Log 移到独立窗口后跟着过去 */
+export default function BranchSection({ branches, tags, stashes, favorites, logBranch }: BranchSectionProps) {
   const [search, setSearch] = useState('');
   const [searching, setSearching] = useState(false);
   // tag 和 stash 默认收起，分支默认展开

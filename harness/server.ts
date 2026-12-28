@@ -94,7 +94,8 @@ class HarnessHost implements Host {
   }
 
   closeView(view: ViewName): void {
-    broadcast('shell', { kind: 'close', view });
+    if (view === 'log') setLogInWindow(false);
+    else broadcast('shell', { kind: 'close', view });
   }
 
   /** 网页上的弹窗有了结果 */
@@ -121,6 +122,12 @@ const controllers: Record<ViewName, Controller> = {
 };
 for (const [view, controller] of Object.entries(controllers)) {
   controller.connect(message => broadcast(view as ViewName, message));
+}
+
+/** 把 Git Log 移到独立窗口（测试台里用编辑区的一个标签页代替）或移回底部 */
+function setLogInWindow(inWindow: boolean): void {
+  app.log.setInWindow(inWindow);
+  broadcast('shell', { kind: 'logWindow', inWindow });
 }
 
 /** 重新生成指定场景的测试仓库，并让控制器指向它 */
@@ -183,7 +190,7 @@ const server = http.createServer(async (request, response) => {
       const view = url.pathname.slice('/view/'.length) as ViewName;
       const theme = url.searchParams.get('theme') ?? 'dark';
       const html = fs.readFileSync(path.join(webviewDist, 'src', view, 'index.html'), 'utf8')
-        .replace(/<html lang="[^"]*">/, `<html lang="${locale}" data-style="${uiStyle}">`)
+        .replace(/<html lang="[^"]*">/, `<html lang="${locale}" data-style="${uiStyle}" data-log-place="${url.searchParams.get('place') ?? 'panel'}">`)
         .replace('<head>', `<head><link rel="stylesheet" href="/theme.css?theme=${theme}">${bridgeScript(view)}`);
       send(200, html, contentTypes['.html']);
     } else if (url.pathname.startsWith('/assets/')) {
@@ -214,6 +221,9 @@ const server = http.createServer(async (request, response) => {
       locale = url.searchParams.get('value') === 'en' ? 'en' : 'zh-cn';
       setLocale(locale);
       send(200, locale);
+    } else if (url.pathname === '/log-window' && request.method === 'POST') {
+      setLogInWindow(!app.log.inWindow);
+      send(200, 'ok');
     } else if (url.pathname === '/style' && request.method === 'POST') {
       uiStyle = uiStyle === 'capsule' ? 'rounded' : 'capsule';
       app.applyUiStyle();

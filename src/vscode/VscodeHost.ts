@@ -1,10 +1,10 @@
 import * as vscode from 'vscode';
 import { App } from '../controllers/App';
 import { Host, InputOptions, PickItem, ViewName } from '../controllers/host';
+import { LogViews } from './LogViews';
 import { connectWebview } from './webviews';
 
 export const SIDEBAR_VIEW_ID = 'git-plus.sidebarView';
-export const LOG_VIEW_ID = 'git-plus.logView';
 /** 设置项的键的前缀。设置界面拿它当分类名显示，所以大小写和产品名一致 */
 export const SETTINGS_SECTION = 'K-Git';
 /** 各个编辑器标签页在 VSCode 里登记的类型名 */
@@ -13,14 +13,16 @@ const PANEL_TYPES = { diff: 'gitPlusDiff', merge: 'gitPlusMerge', rebase: 'gitPl
 /** 用 VSCode 的弹窗、编辑器和 webview 面板来实现控制器需要的宿主能力 */
 export class VscodeHost implements Host {
   private app?: App;
+  private logViews?: LogViews;
   /** 当前打开着的 diff / merge / rebase 编辑器标签页 */
   private readonly panels = new Map<ViewName, vscode.WebviewPanel>();
 
   constructor(private readonly extensionUri: vscode.Uri, private readonly workspaceState: vscode.Memento) {}
 
-  /** App 创建后调用：打开 diff / merge 面板时需要找到对应的控制器 */
-  bind(app: App): void {
+  /** App 创建后调用：打开 diff / merge 面板时需要找到对应的控制器，显示日志时需要知道它在哪里 */
+  bind(app: App, logViews: LogViews): void {
     this.app = app;
+    this.logViews = logViews;
   }
 
   info(message: string): void {
@@ -62,6 +64,8 @@ export class VscodeHost implements Host {
   async openFile(absolutePath: string, line?: number): Promise<void> {
     const position = new vscode.Position(Math.max(0, (line ?? 1) - 1), 0);
     await vscode.window.showTextDocument(vscode.Uri.file(absolutePath), {
+      // 焦点在 Git Log 的独立窗口时，文件也要开在主窗口（第一栏总在主窗口）
+      viewColumn: this.logViews?.isWindowActive ? vscode.ViewColumn.One : undefined,
       selection: line ? new vscode.Range(position, position) : undefined,
       preserveFocus: false,
     });
@@ -79,26 +83,27 @@ export class VscodeHost implements Host {
     void this.workspaceState.update(key, value);
   }
 
-  async revealView(view: ViewName, title?: string): Promise<void> {
+  async revealView(view: ViewName, title?: string, keepFocus = false): Promise<void> {
     if (view === 'sidebar') {
       await vscode.commands.executeCommand(`${SIDEBAR_VIEW_ID}.focus`);
     } else if (view === 'log') {
-      await vscode.commands.executeCommand(`${LOG_VIEW_ID}.focus`);
+      await this.logViews?.reveal();
     } else {
-      this.revealPanel(view, title ?? 'K-Git');
+      this.revealPanel(view, title ?? 'K-Git', keepFocus);
     }
   }
 
   closeView(view: ViewName): void {
-    this.panels.get(view)?.dispose();
+    if (view === 'log') this.logViews?.closeWindow();
+    else this.panels.get(view)?.dispose();
   }
 
   /** 显示 diff、merge 或 rebase 标签页；已经打开就复用，只换标题 */
-  private revealPanel(view: 'diff' | 'merge' | 'rebase', title: string): void {
+  private revealPanel(view: 'diff' | 'merge' | 'rebase', title: string, keepFocus: boolean): void {
     const existing = this.panels.get(view);
     if (existing) {
       existing.title = title;
-      existing.reveal(vscode.ViewColumn.One);
+      existing.reveal(vscode.ViewColumn.One, keepFocus);
       return;
     }
     if (!this.app) return;
@@ -106,7 +111,7 @@ export class VscodeHost implements Host {
     const panel = vscode.window.createWebviewPanel(
       PANEL_TYPES[view],
       title,
-      vscode.ViewColumn.One,
+      { viewColumn: vscode.ViewColumn.One, preserveFocus: keepFocus },
       { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [this.extensionUri] },
     );
     this.panels.set(view, panel);

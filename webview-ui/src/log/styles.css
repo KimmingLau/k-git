@@ -7,8 +7,21 @@ body.kg-root { background: var(--vscode-panel-background, var(--kg-surface)); --
 .log-side { flex-shrink: 0; min-width: 0; max-width: calc(100% - 305px); overflow: hidden; display: flex; flex-direction: column; }
 .log-splitter { width: 5px; flex-shrink: 0; cursor: ew-resize; border-left: 1px solid var(--kg-border); transition: background var(--kg-ease); }
 .log-splitter:hover, .log-splitter:active { background: var(--kg-accent-soft); }
+/* 独立窗口左侧的分支区。和详情栏一样限制最大宽度，窗口变窄时给提交列表留地方 */
+.log-branches { flex-shrink: 0; min-width: 0; max-width: 35%; }
+.has-branches .log-side { max-width: 45%; }
+.log-splitter.is-left { border-left: 0; border-right: 1px solid var(--kg-border); }
+.log-moved { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--kg-muted); }
 .log-empty { padding: 24px 16px; text-align: center; color: var(--kg-muted); }
 .log-toast { position: absolute; right: 14px; bottom: 14px; z-index: 10; }
+
+/* 独立窗口放不下三栏时，详情排到下面，占满整行 */
+@media (min-width: 561px) and (max-width: 860px) {
+  .has-branches { flex-wrap: wrap; }
+  .has-branches:has(.log-side) > :not(.log-side) { height: 60%; }
+  .has-branches > .log-side { width: 100% !important; max-width: none; height: 40%; border-top: 1px solid var(--kg-border); }
+  .has-branches > .log-splitter:not(.is-left) { display: none; }
+}
 
 /* 面板很窄（例如被拖到侧边）时左右放不下，改成上下排列：上面是提交列表，下面是详情 */
 @media (max-width: 560px) {
@@ -16,6 +29,7 @@ body.kg-root { background: var(--vscode-panel-background, var(--kg-surface)); --
   .log-main { flex: 1 1 55%; min-height: 0; }
   .log-side { width: auto !important; max-width: none; flex: 1 1 45%; min-height: 0; border-top: 1px solid var(--kg-border); }
   .log-splitter { display: none; }
+  .log-branches { width: auto !important; max-width: none; flex: 0 0 25%; min-height: 0; border-bottom: 1px solid var(--kg-border); }
 }
 
 /* ── 工具栏 ── */

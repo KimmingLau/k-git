@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { BranchInfo, ChangedFile, CommitDetail, CommitNode, LogFilters, RepositoryInfo } from '../shared/types';
+import { BranchInfo, ChangedFile, CommitDetail, CommitNode, LogFilters, RepositoryInfo, StashInfo, TagInfo } from '../shared/types';
 
 interface LogState {
   commits: CommitNode[];
@@ -7,6 +7,11 @@ interface LogState {
   hasMore: boolean;
   filters: LogFilters;
   branches: BranchInfo[];
+  /** 下面三项只有在独立窗口里才有，显示在分支区 */
+  tags: TagInfo[];
+  stashes: StashInfo[];
+  /** 收藏的分支名 */
+  favorites: string[];
   /** 当前 git 用户的名字，用于"只看我的提交" */
   userName?: string;
   /** 列表里的时间显示成具体日期还是"3 天前" */
@@ -28,6 +33,7 @@ interface LogState {
 
   setCommits: (commits: CommitNode[], hasMore: boolean, filters: LogFilters, userName?: string, dateFormat?: 'absolute' | 'relative') => void;
   setBranches: (branches: BranchInfo[]) => void;
+  setRefs: (refs: Pick<LogState, 'branches' | 'tags' | 'stashes' | 'favorites'>) => void;
   setRepositories: (repositories: RepositoryInfo[], active?: string) => void;
   setLoading: (loading: boolean) => void;
   select: (hashes: string[]) => void;
@@ -46,6 +52,9 @@ export const useStore = create<LogState>(set => ({
   hasMore: false,
   filters: {},
   branches: [],
+  tags: [],
+  stashes: [],
+  favorites: [],
   repositories: [],
   dateFormat: 'absolute',
   loading: false,
@@ -66,6 +75,7 @@ export const useStore = create<LogState>(set => ({
     };
   }),
   setBranches: branches => set({ branches }),
+  setRefs: refs => set(refs),
   setRepositories: (repositories, activeRepository) => set({ repositories, activeRepository }),
   setLoading: loading => set({ loading }),
   select: hashes => set(state => ({

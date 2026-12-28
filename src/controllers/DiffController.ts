@@ -18,12 +18,13 @@ export class DiffController extends Controller {
   /**
    * 显示一个文件的 diff。
    * source 是提交 hash，或 LOCAL（本地改动，对比最近一次提交）、UNTRACKED（未跟踪的新文件）。
+   * keepFocus 为 true 时键盘焦点留在原来的界面。
    */
   async show(
-    repository: Repository, source: string, filePath: string, navigate: FileNavigator, oldPath?: string,
+    repository: Repository, source: string, filePath: string, navigate: FileNavigator, oldPath?: string, keepFocus = false,
   ): Promise<void> {
     this.current = { repository, source, path: filePath, oldPath, navigate };
-    await this.app.host.revealView('diff', `${path.basename(filePath)} (${describeSource(source)})`);
+    await this.app.host.revealView('diff', `${path.basename(filePath)} (${describeSource(source)})`, keepFocus);
     await this.refresh();
   }
 

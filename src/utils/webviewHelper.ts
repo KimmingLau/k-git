@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
-import { UiStyle } from '../git/types';
+import { LogPlace, UiStyle } from '../git/types';
 
 export function getWebviewContent(
   webview: vscode.Webview,
@@ -9,6 +9,7 @@ export function getWebviewContent(
   appName: string, // 'sidebar' | 'log' | 'diff' | 'merge' | 'rebase'
   locale: string, // 界面语言，写到 <html lang> 上，页面据此显示中文或英文
   uiStyle: UiStyle, // 界面风格，写到 <html data-style> 上，tokens.css 据此选用一套形状变量
+  logPlace: LogPlace = 'panel', // Git Log 页面显示在哪里，写到 <html data-log-place> 上；其他页面用不到
 ): string {
   const webviewDistRoot = vscode.Uri.joinPath(extensionUri, 'dist', 'webview');
   const htmlPath = path.join(webviewDistRoot.fsPath, 'src', appName, 'index.html');
@@ -18,7 +19,7 @@ export function getWebviewContent(
   }
 
   let html = fs.readFileSync(htmlPath, 'utf-8');
-  html = html.replace(/<html lang="[^"]*">/, `<html lang="${locale}" data-style="${uiStyle}">`);
+  html = html.replace(/<html lang="[^"]*">/, `<html lang="${locale}" data-style="${uiStyle}" data-log-place="${logPlace}">`);
 
   // Convert absolute asset paths (/assets/...) to webview URIs
   const assetsUri = webview.asWebviewUri(

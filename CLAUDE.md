@@ -64,7 +64,8 @@ Three layers. Only the outermost one imports `vscode`.
 
 ### VSCode glue — `src/extension.ts`, `src/vscode/`
 - **`VscodeHost.ts`** — implements `Host` with VSCode dialogs and manages the diff/merge `WebviewPanel`s.
-- **`webviews.ts`** — `connectWebview` and `ControllerViewProvider` (sidebar and bottom-panel views).
+- **`webviews.ts`** — `connectWebview` and `ControllerViewProvider` (the sidebar view).
+- **`LogViews.ts`** — where Git Log lives: the bottom panel or its own window. VSCode can only move editor tabs to a new window, not panel views, so the window is a second webview (an editor tab moved with `workbench.action.moveEditorToNewWindow`, restored after a restart by a `WebviewPanelSerializer`). Only one of the two is connected to `LogController`; the other shows a notice. The page learns its place from `<html data-log-place>` (`LogPlace`). While the window is open (`LogController.inWindow`) the branch list (`shared/BranchSection.tsx`) is shown there instead of in the sidebar, diffs keep the focus in the log window, and editors open in `ViewColumn.One`, which is always in the main window. The harness shows the window as an editor tab.
 - **`extension.ts`** — activation, commands, file watchers (`.git` state files → refresh everything; worktree files → refresh status).
 - **`replaceSourceControl.ts`** — on first activation, asks whether to move the built-in Source Control away; if the user agrees, moves every view of the built-in Source Control container (plus views other extensions put there, and Cursor's Agent Review) to the `git-plus-scm` panel container with `vscode.moveViews`; an empty container loses its side bar icon. Asks once (`globalState`); a declined or dismissed question is not repeated. Cursor does not pin extension icons and has no command for it, so the user is told how to pin K-Git.
 - **`src/utils/webviewHelper.ts`** — loads built HTML, rewrites asset paths, injects CSP and nonces.
@@ -75,7 +76,7 @@ Five React apps, each with its own `index.html`, built into `dist/webview/src/<n
 | App dir | Purpose |
 |---|---|
 | `sidebar/` | Commit panel, branch list |
-| `log/` | Commit graph and history (bottom panel) |
+| `log/` | Commit graph and history (bottom panel, or its own window together with the branch list) |
 | `diff/` | Diff viewer with hunk-level actions |
 | `merge/` | 3-pane merge editor (yours, result, theirs) |
 | `rebase/` | Interactive rebase editor |
