@@ -20,6 +20,11 @@ export class LogController extends Controller {
   private shownFiles: { source: string; files: ChangedFile[] } = { source: '', files: [] };
   private currentFilePath = '';
 
+  /** 正在只看哪个分支或 tag 的提交；没有按分支过滤时是 undefined */
+  get shownBranch(): string | undefined {
+    return this.filters.branch;
+  }
+
   /** 显示 Log 面板并只看某个分支的提交 */
   async showBranch(branch?: string): Promise<void> {
     this.filters = { branch };
@@ -58,6 +63,7 @@ export class LogController extends Controller {
     const { host } = this.app;
     const pageSize = host.setting('maxLogEntries', 1000);
     if (this.limit === 0) this.limit = pageSize;
+    this.app.sidebar.sendLogBranch();
     this.send({ type: 'setLoading', loading: true });
     try {
       const [{ commits, hasMore }, branchList, userName] = await Promise.all([

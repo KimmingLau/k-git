@@ -69,6 +69,7 @@ export class SidebarController extends Controller {
     this.lastLoaded = { type: 'loadChanges', operation: currentOperation, branch, conflictLabels, mergeMessage };
     this.send({ ...this.lastLoaded, changes: this.entries });
     this.send({ type: 'loadRefs', ...refs });
+    this.sendLogBranch();
     this.sendRepositories();
   }
 
@@ -82,6 +83,11 @@ export class SidebarController extends Controller {
     const inclusion = this.includedOf(repository).get(filePath);
     if (!inclusion) return 'none';
     return inclusion === 'all' ? 'all' : 'partial';
+  }
+
+  /** 告诉分支区 Git Log 正在看哪个分支，好把它显示成选中 */
+  sendLogBranch(): void {
+    this.send({ type: 'setLogBranch', branch: this.app.log.shownBranch });
   }
 
   /** 把提交说明框的内容换成这段文字（例如撤销提交后把它的说明放回去） */

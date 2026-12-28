@@ -16,6 +16,8 @@ interface SidebarState {
   stashes: StashInfo[];
   /** 收藏的分支名 */
   favorites: string[];
+  /** Git Log 正在看哪个分支或 tag 的历史 */
+  logBranch?: string;
   /** 工作区里的仓库，以及当前是哪个 */
   repositories: RepositoryInfo[];
   activeRepository?: string;
@@ -23,6 +25,7 @@ interface SidebarState {
   loaded: boolean;
   setChanges: (data: Pick<SidebarState, 'changes' | 'operation' | 'branch' | 'conflictLabels' | 'mergeMessage'>) => void;
   setRefs: (refs: Pick<SidebarState, 'branches' | 'tags' | 'stashes' | 'favorites'>) => void;
+  setLogBranch: (branch?: string) => void;
   setRepositories: (repositories: RepositoryInfo[], active?: string) => void;
 }
 
@@ -36,5 +39,6 @@ export const useStore = create<SidebarState>(set => ({
   loaded: false,
   setChanges: data => set({ ...data, loaded: true }),
   setRefs: refs => set(refs),
+  setLogBranch: logBranch => set({ logBranch }),
   setRepositories: (repositories, activeRepository) => set({ repositories, activeRepository }),
 }));

@@ -10,7 +10,7 @@ import { useStore } from './store';
 const MIN_BRANCH_HEIGHT = 140;
 
 export default function App() {
-  const { setChanges, setRefs, setRepositories } = useStore();
+  const { setChanges, setRefs, setLogBranch, setRepositories } = useStore();
   // 上半部分是提交面板，下半部分是分支；中间的分隔条可以拖动
   const commitPaneRef = useRef<HTMLDivElement>(null);
   const commitPane = useDragResize(Math.round(window.innerHeight * 0.62), {
@@ -34,6 +34,8 @@ export default function App() {
         setRepositories(message.repositories, message.active);
       } else if (message.type === 'loadRefs') {
         setRefs({ branches: message.branches, tags: message.tags, stashes: message.stashes, favorites: message.favorites });
+      } else if (message.type === 'setLogBranch') {
+        setLogBranch(message.branch);
       }
     });
     postMessage({ type: 'ready' });

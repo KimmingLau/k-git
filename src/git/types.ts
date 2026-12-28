@@ -273,6 +273,8 @@ export type ExtensionMessage =
   | { type: 'loadBranches'; branches: BranchInfo[] }
   /** 侧边栏的分支区：分支、tag、stash，以及收藏的分支名 */
   | { type: 'loadRefs'; branches: BranchInfo[]; tags: TagInfo[]; stashes: StashInfo[]; favorites: string[] }
+  /** Git Log 正在看哪个分支或 tag 的历史，分支区把它显示成选中；没有只看某个分支时不传 */
+  | { type: 'setLogBranch'; branch?: string }
   /** 工作区里有哪些仓库，当前是哪个 */
   | { type: 'loadRepositories'; repositories: RepositoryInfo[]; active?: string }
   | { type: 'loadMergeConflict'; conflict: MergeConflict }

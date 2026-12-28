@@ -128,7 +128,8 @@ textarea.kg-input { resize: none; line-height: 1.5; display: block; }
 
 /* ── 右键菜单、提示 ── */
 .kg-menu {
-  min-width: 220px; padding: 5px;
+  /* 侧边栏可能比菜单文字还窄：菜单不超出窗口，放不下的文字显示省略号 */
+  min-width: min(220px, calc(100vw - 8px)); max-width: calc(100vw - 8px); padding: 5px;
   border: 1px solid var(--kg-border); border-radius: var(--kg-popup-radius);
   background: var(--kg-raised); box-shadow: var(--kg-shadow);
 }

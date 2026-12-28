@@ -322,6 +322,21 @@ describe('LogController', () => {
     expect(last('log', 'loadCommits')!.commits[0].subject).toBe('chore: dev flag');
   });
 
+  it('日志正在看哪个分支会告诉侧边栏；清掉分支过滤后也跟着清掉', async () => {
+    const { app, last } = await setup('branchy');
+    await app.sidebar.receive({ type: 'ready' });
+    expect(last('sidebar', 'setLogBranch')).toEqual({ type: 'setLogBranch', branch: undefined });
+
+    await app.sidebar.receive({ type: 'branchAction', action: 'showLog', name: 'develop', remote: false });
+    expect(last('sidebar', 'setLogBranch')?.branch).toBe('develop');
+    // 侧边栏重新打开后仍然知道
+    await app.sidebar.receive({ type: 'ready' });
+    expect(last('sidebar', 'setLogBranch')?.branch).toBe('develop');
+
+    await app.log.receive({ type: 'getCommits' });
+    expect(last('sidebar', 'setLogBranch')?.branch).toBeUndefined();
+  });
+
   it('重置到某个提交，模式来自选择框', async () => {
     const { app, host, repo } = await setup('linear');
     const target = repo.git('rev-parse', 'HEAD~2').trim();

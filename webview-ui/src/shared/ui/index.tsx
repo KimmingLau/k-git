@@ -174,6 +174,7 @@ function Menu({ x, y, items, onClose }: MenuState & { onClose: () => void }) {
             key={index}
             role="menuitem"
             aria-disabled={item.disabled}
+            title={item.label}
             className={`kg-menu-item${item.danger ? ' is-danger' : ''}${item.disabled ? ' is-disabled' : ''}${index === active ? ' is-active' : ''}`}
             onMouseEnter={() => setActive(item.disabled ? -1 : index)}
             onClick={() => {

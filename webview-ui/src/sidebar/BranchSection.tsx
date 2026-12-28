@@ -25,7 +25,7 @@ const GROUP_LABELS: Record<GroupId, () => string> = {
 };
 
 export default function BranchSection() {
-  const { branches, tags, stashes, favorites } = useStore();
+  const { branches, tags, stashes, favorites, logBranch } = useStore();
   const [search, setSearch] = useState('');
   const [searching, setSearching] = useState(false);
   // tag 和 stash 默认收起，分支默认展开
@@ -164,11 +164,10 @@ export default function BranchSection() {
         const { branch } = row;
         return (
           <div
-            className="kg-row"
+            className={`kg-row${branch.name === logBranch ? ' is-selected' : ''}`}
             style={depthStyle}
             title={`${branch.name}\n${branch.lastCommitSubject}`}
-            onClick={() => act(branch, 'showLog')}
-            onDoubleClick={() => { if (!branch.isHead) act(branch, 'checkout'); }}
+            onDoubleClick={() => act(branch, 'showLog')}
             onContextMenu={event => menu.open(event, branchMenu(branch))}
           >
             <Icon name={branch.isHead ? 'star-full' : branch.isRemote ? 'cloud' : 'git-branch'} className={branch.isHead ? 'is-current' : ''} />
@@ -182,8 +181,8 @@ export default function BranchSection() {
       }
       case 'tag':
         return (
-          <div className="kg-row" style={depthStyle} title={row.tag.subject}
-            onClick={() => postMessage({ type: 'branchAction', action: 'showLog', name: row.tag.name, remote: false })}
+          <div className={`kg-row${row.tag.name === logBranch ? ' is-selected' : ''}`} style={depthStyle} title={row.tag.subject}
+            onDoubleClick={() => postMessage({ type: 'branchAction', action: 'showLog', name: row.tag.name, remote: false })}
             onContextMenu={event => menu.open(event, tagMenu(row.tag))}>
             <Icon name="tag" />
             <span className="kg-label">{row.tag.name}</span>
