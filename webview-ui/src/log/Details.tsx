@@ -7,7 +7,7 @@ import { onMessage, postMessage } from '../shared/vscodeApi';
 import { formatFullTime } from './format';
 import RefChip from './RefChip';
 import { sortRefs } from './refs';
-import { useStore } from './store';
+import { missingDetailHash, useStore } from './store';
 
 /** 详情面板的标题行，右边是关闭按钮（只关详情，不关整个 Log 面板） */
 function Title({ icon, text }: { icon: string; text: string }) {
@@ -24,6 +24,12 @@ function Title({ icon, text }: { icon: string; text: string }) {
 /** 右侧的详情面板：选中提交的改动文件、提交信息，以及指向它的全部分支和 tag */
 export default function Details() {
   const { commits, selected, detail, comparison, select } = useStore();
+  const missingHash = useStore(missingDetailHash);
+
+  // 不管选中的提交是怎么变的（点击、方向键、Ctrl 取消多选、刷新），缺详情就去读取
+  useEffect(() => {
+    if (missingHash) postMessage({ type: 'getCommitDetail', hash: missingHash });
+  }, [missingHash]);
 
   if (comparison) {
     return (
@@ -40,9 +46,7 @@ export default function Details() {
   const commit = commits.find(candidate => candidate.hash === detail.hash);
 
   const jumpTo = (hash: string) => {
-    if (!commits.some(commit => commit.hash === hash)) return;
-    select([hash]);
-    postMessage({ type: 'getCommitDetail', hash });
+    if (commits.some(commit => commit.hash === hash)) select([hash]);
   };
 
   return (

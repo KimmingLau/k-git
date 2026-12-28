@@ -91,7 +91,7 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - `GraphLayout.assignLanes` assigns a column and a color *index* per branch line (a line keeps its color from tip to end). The webview maps indexes to `--kg-lane-N`; ref chips take the color of their commit's line.
 - Paging: the webview posts `loadMoreCommits` near the bottom; the controller raises its limit and re-sends the whole list (layout needs all rows).
 - A row shows only its most important ref (`refs.ts`: HEAD's branch, local, remote, tag) plus `+N`; the details panel lists all of them.
-- The details panel is hidden until a commit is clicked (`detailsOpen` in the store) and has its own close button. Arrow keys and right-clicks only move the selection; they do not open it.
+- The details panel is hidden until a commit is clicked (`detailsOpen` in the store) and has its own close button. Arrow keys and right-clicks only move the selection; they do not open it. `Details` itself requests `getCommitDetail` whenever `missingDetailHash` returns a hash; code that changes the selection only calls `select`.
 - Details panel shows the changed-file tree (`src/git/fileTree.ts`, shared with the controllers so that previous / next file follows the displayed order) plus commit info, or a "compared with working tree" file list (`COMPARE:<hash>` diff source).
 
 ### Diff viewer — `webview-ui/src/diff/` (CodeMirror 6)

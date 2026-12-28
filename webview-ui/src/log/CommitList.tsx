@@ -35,7 +35,6 @@ export default function CommitList() {
   const selectSingle = (commit: CommitNode) => {
     setAnchor(commit.hash);
     select([commit.hash]);
-    postMessage({ type: 'getCommitDetail', hash: commit.hash });
   };
 
   const onClick = (event: React.MouseEvent, commit: CommitNode) => {

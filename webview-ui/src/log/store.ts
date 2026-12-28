@@ -36,6 +36,11 @@ interface LogState {
   setDetailsOpen: (open: boolean) => void;
 }
 
+/** 详情面板还缺哪个提交的详情：只选中了一个提交、又没有它的详情时返回它的 hash */
+export function missingDetailHash({ selected, detail, comparison }: LogState): string | undefined {
+  return selected.length === 1 && !detail && !comparison ? selected[0] : undefined;
+}
+
 export const useStore = create<LogState>(set => ({
   commits: [],
   hasMore: false,
@@ -71,6 +76,7 @@ export const useStore = create<LogState>(set => ({
     detailsOpen: state.detailsOpen && hashes.length > 0,
   })),
   setDetail: detail => set({ detail }),
-  setComparison: (hash, files) => set({ comparison: { hash, files }, detailsOpen: true }),
+  // 同时清掉提交的详情：之后再点这个提交会重新读取，控制器里记的文件列表才会跟着换回来
+  setComparison: (hash, files) => set({ comparison: { hash, files }, detail: undefined, detailsOpen: true }),
   setDetailsOpen: detailsOpen => set({ detailsOpen }),
 }));
