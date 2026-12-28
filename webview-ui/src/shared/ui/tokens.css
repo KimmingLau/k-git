@@ -48,7 +48,7 @@
   --kg-ease: 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* 胶囊风：圆角更大，行更宽松，按钮和勾选框是整颗胶囊。由设置 git-plus.uiStyle 选用 */
+/* 胶囊风：圆角更大，行更宽松，按钮和勾选框是整颗胶囊。由设置 K-Git.uiStyle 选用 */
 [data-style='capsule'] {
   --kg-row-height: 30px;
   --kg-row-radius: 10px;

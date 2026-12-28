@@ -123,7 +123,7 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 ### Multiple repositories and settings
 - Every controller works on `repos.active`. Sidebar and log send `loadRepositories`; when there is more than one, `shared/RepositorySwitcher.tsx` shows a switch button, and `selectRepository` (handled in the `Controller` base class) changes the active repository and refreshes everything. File commands switch to the repository that contains the file.
 - Throw `Cancelled` (from `Controller.ts`) when the user declines a confirmation and the webview must know the request did not happen (the commit box keeps its text); it is reported as a failed request without an error popup.
-- Settings (`package.json` → `host.setting`): `uiStyle`, `maxLogEntries`, `showAllBranches`, `dateFormat`, `updateMethod`, `protectedBranches`, `autoFetchInterval`, `commitMessage.subjectLimit`, `commitMessage.blankLineAfterSubject`.
+- Settings (`package.json` → `host.setting`; keys are prefixed `K-Git.` because the settings page shows the prefix as the category name): `uiStyle`, `maxLogEntries`, `showAllBranches`, `dateFormat`, `updateMethod`, `protectedBranches`, `autoFetchInterval`, `commitMessage.subjectLimit`, `commitMessage.blankLineAfterSubject`.
 
 ### i18n
 - Source strings are English: `t('Merged {0}', name)` from `src/i18n.ts` (webview: `shared/i18n.ts`). Chinese lives in `src/i18n.zh-cn.ts`, keyed by the English text.

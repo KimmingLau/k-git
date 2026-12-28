@@ -5,6 +5,8 @@ import { connectWebview } from './webviews';
 
 export const SIDEBAR_VIEW_ID = 'git-plus.sidebarView';
 export const LOG_VIEW_ID = 'git-plus.logView';
+/** 设置项的键的前缀。设置界面拿它当分类名显示，所以大小写和产品名一致 */
+export const SETTINGS_SECTION = 'K-Git';
 /** 各个编辑器标签页在 VSCode 里登记的类型名 */
 const PANEL_TYPES = { diff: 'gitPlusDiff', merge: 'gitPlusMerge', rebase: 'gitPlusRebase' };
 
@@ -66,7 +68,7 @@ export class VscodeHost implements Host {
   }
 
   setting<T>(key: string, fallback: T): T {
-    return vscode.workspace.getConfiguration('git-plus').get<T>(key, fallback);
+    return vscode.workspace.getConfiguration(SETTINGS_SECTION).get<T>(key, fallback);
   }
 
   getState<T>(key: string, fallback: T): T {

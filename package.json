@@ -2,7 +2,7 @@
   "name": "vscode-k-git",
   "displayName": "K-Git: Commit Panel, Git Log & Merge Editor",
   "description": "A small Git extension: commit panel with partial commits, log graph, branches, 3-pane merge editor, interactive rebase and file history",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "publisher": "KimmingLau",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -221,53 +221,53 @@
     "configuration": {
       "title": "K-Git",
       "properties": {
-        "git-plus.uiStyle": {
+        "K-Git.uiStyle": {
           "type": "string",
           "enum": ["rounded", "capsule"],
           "enumDescriptions": ["%config.uiStyle.rounded%", "%config.uiStyle.capsule%"],
           "default": "rounded",
           "description": "%config.uiStyle%"
         },
-        "git-plus.maxLogEntries": {
+        "K-Git.maxLogEntries": {
           "type": "number",
           "default": 1000,
           "description": "%config.maxLogEntries%"
         },
-        "git-plus.showAllBranches": {
+        "K-Git.showAllBranches": {
           "type": "boolean",
           "default": true,
           "description": "%config.showAllBranches%"
         },
-        "git-plus.updateMethod": {
+        "K-Git.updateMethod": {
           "type": "string",
           "enum": ["merge", "rebase"],
           "default": "merge",
           "description": "%config.updateMethod%"
         },
-        "git-plus.autoFetchInterval": {
+        "K-Git.autoFetchInterval": {
           "type": "number",
           "default": 0,
           "minimum": 0,
           "description": "%config.autoFetchInterval%"
         },
-        "git-plus.dateFormat": {
+        "K-Git.dateFormat": {
           "type": "string",
           "enum": ["absolute", "relative"],
           "default": "absolute",
           "description": "%config.dateFormat%"
         },
-        "git-plus.commitMessage.subjectLimit": {
+        "K-Git.commitMessage.subjectLimit": {
           "type": "number",
           "default": 72,
           "minimum": 0,
           "description": "%config.commitMessage.subjectLimit%"
         },
-        "git-plus.commitMessage.blankLineAfterSubject": {
+        "K-Git.commitMessage.blankLineAfterSubject": {
           "type": "boolean",
           "default": true,
           "description": "%config.commitMessage.blankLineAfterSubject%"
         },
-        "git-plus.protectedBranches": {
+        "K-Git.protectedBranches": {
           "type": "array",
           "items": { "type": "string" },
           "default": ["main", "master"],

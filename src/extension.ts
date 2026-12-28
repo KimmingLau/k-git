@@ -8,7 +8,7 @@ import { setLocale, t } from './i18n';
 import { Annotator } from './vscode/annotate';
 import { registerFileCommands } from './vscode/fileCommands';
 import { replaceSourceControl } from './vscode/replaceSourceControl';
-import { LOG_VIEW_ID, SIDEBAR_VIEW_ID, VscodeHost } from './vscode/VscodeHost';
+import { LOG_VIEW_ID, SETTINGS_SECTION, SIDEBAR_VIEW_ID, VscodeHost } from './vscode/VscodeHost';
 import { ControllerViewProvider } from './vscode/webviews';
 
 /** .git 目录里这些文件变了，说明提交、分支或暂存区有变化 */
@@ -55,7 +55,7 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidSaveTextDocument(document => app.diff.onFileSaved(document.uri.fsPath)),
     vscode.workspace.onDidOpenTextDocument(document => offerMergeEditor(document, repos)),
     vscode.workspace.onDidChangeConfiguration(event => {
-      if (event.affectsConfiguration('git-plus.uiStyle')) app.applyUiStyle();
+      if (event.affectsConfiguration(`${SETTINGS_SECTION}.uiStyle`)) app.applyUiStyle();
     }),
   );
 

@@ -53,15 +53,15 @@ In Cursor, the K-Git icon may not be pinned by default. Right-click it and choos
 
 | Setting | Default | Description |
 |---|---|---|
-| `git-plus.uiStyle` | `rounded` | Look of the panels: `rounded` (compact) or `capsule` (larger radii, roomier) |
-| `git-plus.maxLogEntries` | `1000` | Number of commits Git Log loads at a time |
-| `git-plus.showAllBranches` | `true` | Show all branches in Git Log |
-| `git-plus.dateFormat` | `absolute` | Show commit times as dates (`absolute`) or as "3 d ago" (`relative`) |
-| `git-plus.updateMethod` | `merge` | Bring in remote commits with `merge` or `rebase` |
-| `git-plus.protectedBranches` | `main`, `master` | Branches that are never offered a force push |
-| `git-plus.autoFetchInterval` | `0` | Fetch in the background every this many minutes; `0` turns it off. Reload the window to apply |
-| `git-plus.commitMessage.subjectLimit` | `72` | Warn when the first line of a commit message is longer than this; `0` turns it off |
-| `git-plus.commitMessage.blankLineAfterSubject` | `true` | Warn when the first line is not followed by a blank line |
+| `K-Git.uiStyle` | `rounded` | Look of the panels: `rounded` (compact) or `capsule` (larger radii, roomier) |
+| `K-Git.maxLogEntries` | `1000` | Number of commits Git Log loads at a time |
+| `K-Git.showAllBranches` | `true` | Show all branches in Git Log |
+| `K-Git.dateFormat` | `absolute` | Show commit times as dates (`absolute`) or as "3 d ago" (`relative`) |
+| `K-Git.updateMethod` | `merge` | Bring in remote commits with `merge` or `rebase` |
+| `K-Git.protectedBranches` | `main`, `master` | Branches that are never offered a force push |
+| `K-Git.autoFetchInterval` | `0` | Fetch in the background every this many minutes; `0` turns it off. Reload the window to apply |
+| `K-Git.commitMessage.subjectLimit` | `72` | Warn when the first line of a commit message is longer than this; `0` turns it off |
+| `K-Git.commitMessage.blankLineAfterSubject` | `true` | Warn when the first line is not followed by a blank line |
 
 ## Known limitations
 
@@ -137,15 +137,15 @@ K-Git 是一个用于 VS Code 和 Cursor 的 Git 小扩展，把提交、看历�
 
 | 设置 | 默认值 | 说明 |
 |---|---|---|
-| `git-plus.uiStyle` | `rounded` | 界面风格：`rounded`（圆润、紧凑）或 `capsule`（大圆角、宽松） |
-| `git-plus.maxLogEntries` | `1000` | Git Log 每次加载多少个提交 |
-| `git-plus.showAllBranches` | `true` | Git Log 是否显示所有分支 |
-| `git-plus.dateFormat` | `absolute` | 提交时间显示为具体日期（`absolute`）或“3 天前”（`relative`） |
-| `git-plus.updateMethod` | `merge` | 用 `merge` 还是 `rebase` 并入远程提交 |
-| `git-plus.protectedBranches` | `main`、`master` | 不提供强制推送的分支 |
-| `git-plus.autoFetchInterval` | `0` | 每隔多少分钟在后台 Fetch 一次，`0` 表示关闭。重新加载窗口后生效 |
-| `git-plus.commitMessage.subjectLimit` | `72` | 提交说明第一行超过这个长度时提醒，`0` 表示不检查 |
-| `git-plus.commitMessage.blankLineAfterSubject` | `true` | 提交说明第一行后面没有空行时提醒 |
+| `K-Git.uiStyle` | `rounded` | 界面风格：`rounded`（圆润、紧凑）或 `capsule`（大圆角、宽松） |
+| `K-Git.maxLogEntries` | `1000` | Git Log 每次加载多少个提交 |
+| `K-Git.showAllBranches` | `true` | Git Log 是否显示所有分支 |
+| `K-Git.dateFormat` | `absolute` | 提交时间显示为具体日期（`absolute`）或“3 天前”（`relative`） |
+| `K-Git.updateMethod` | `merge` | 用 `merge` 还是 `rebase` 并入远程提交 |
+| `K-Git.protectedBranches` | `main`、`master` | 不提供强制推送的分支 |
+| `K-Git.autoFetchInterval` | `0` | 每隔多少分钟在后台 Fetch 一次，`0` 表示关闭。重新加载窗口后生效 |
+| `K-Git.commitMessage.subjectLimit` | `72` | 提交说明第一行超过这个长度时提醒，`0` 表示不检查 |
+| `K-Git.commitMessage.blankLineAfterSubject` | `true` | 提交说明第一行后面没有空行时提醒 |
 
 ## 已知限制
 
