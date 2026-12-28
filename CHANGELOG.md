@@ -1,0 +1,111 @@
+# Changelog
+
+**English** | [简体中文](#更新日志)
+
+## Unreleased
+
+**Changed**
+
+- Branch list: double-click a branch or tag to show its history. A single click no longer does this, and double-clicking no longer checks out the branch. Use Checkout in the right-click menu instead.
+- Branch list: the branch or tag shown in Git Log stays highlighted.
+- Diff: added and deleted files are shown in a single pane.
+
+**Added**
+
+- Diff: drag the divider in the side-by-side view to change the width of the two sides. Double-click it to make them equal again.
+- Diff: horizontal scrollbars at the bottom of the side-by-side view.
+- License texts of the third-party software included in the extension.
+
+**Fixed**
+
+- Right-click menus no longer run past the edge of a narrow side bar.
+- Diff: in the unified view, the revert button stays visible when lines are long.
+
+## 0.2.4 (2026-12-28)
+
+**Changed**
+
+- Git Log: each commit shows only its most important branch or tag, plus the number of others. The details panel lists all of them.
+- Git Log: the details panel opens when you click a commit and can be closed.
+
+**Fixed**
+
+- Diff: only the lines that really changed are marked. In large files, everything between two distant changes used to be marked as changed.
+- Diff: line numbers and checkboxes line up with the code when unchanged lines are folded.
+- Diff: in the unified view, each revert button sits next to its own change.
+- Git Log: long branch and tag names no longer overflow.
+- Git Log: details no longer keep loading after you reduce a multiple selection to one commit.
+
+## 0.2.3 (2026-12-28)
+
+**Changed**
+
+- Setting names now start with `K-Git.` instead of `git-plus.`. Values saved under the old names are not carried over, so please set them again.
+
+## 0.2.2 (2026-12-27)
+
+**Changed**
+
+- On first launch, K-Git asks before moving the built-in Source Control view to the bottom panel. It asks only once.
+
+## 0.2.1 (2026-12-27)
+
+- Commit panel, diff viewer, Git Log, branches, tags and stashes, merge editor, interactive rebase, and file history.
+- English and Simplified Chinese interface.
+
+---
+
+# 更新日志
+
+[English](#changelog) | **简体中文**
+
+## 未发布
+
+**变更**
+
+- 分支区：双击分支或 Tag 才显示它的历史，单击不再显示。双击也不再切换分支，请改用右键菜单里的“切换到此分支”。
+- 分支区：Git Log 正在显示的分支或 Tag 会保持选中。
+- Diff：新增和删除的文件只显示一栏。
+
+**新增**
+
+- Diff：并排显示时可以拖动中间的分割线调整左右宽度，双击分割线恢复对半。
+- Diff：并排显示时底部有横向滚动条。
+- 附上插件所含第三方开源软件的许可证全文。
+
+**修复**
+
+- 侧边栏较窄时，右键菜单不再超出边界。
+- Diff：单栏显示时，代码行较长也能看到撤销按钮。
+
+## 0.2.4（2026-12-28）
+
+**变更**
+
+- Git Log：每个提交只显示一个最重要的分支或 Tag，其余的显示为数量，完整列表在详情面板里。
+- Git Log：点击提交才打开详情面板，并且可以关闭。
+
+**修复**
+
+- Diff：只标出真正改动的行。以前在大文件里，相隔较远的两处改动之间的内容会全部标成已修改。
+- Diff：折叠没有改动的代码后，行号和勾选框仍与代码对齐。
+- Diff：单栏显示时，每个撤销按钮都在对应的改动旁边。
+- Git Log：较长的分支名和 Tag 名不再溢出。
+- Git Log：多选减到只剩一个提交时，详情不再一直加载。
+
+## 0.2.3（2026-12-28）
+
+**变更**
+
+- 设置项的名称改为以 `K-Git.` 开头，以前是 `git-plus.`。旧名称下保存的值不会自动搬过来，需要重新设置。
+
+## 0.2.2（2026-12-27）
+
+**变更**
+
+- 首次启动时，先询问要不要把自带的源代码管理移到底部面板，同意后才移动。只问一次。
+
+## 0.2.1（2026-12-27）
+
+- 提交面板、Diff、Git Log、分支、Tag 和 Stash、合并编辑器、交互式 Rebase 和文件历史。
+- 支持英文和简体中文界面。

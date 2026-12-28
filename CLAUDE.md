@@ -38,6 +38,8 @@ The harness lays out the four webviews like VSCode (sidebar, editor tabs, bottom
 npm run package            # Generate .vsix with vsce
 ```
 
+`CHANGELOG.md` is shown on the extension's page. When a change is noticeable to users, add a line under "Unreleased" in both the English and the Chinese half; on release, replace that heading with the version and date.
+
 ### Debug in a real editor
 `cursor --extensionDevelopmentPath=<repo> <folder>` (or F5 in VSCode). Note: if Cursor is not already running this also restores the previous session's windows as Extension Development Hosts; add `--user-data-dir <dir>` to run an isolated instance.
 
