@@ -1,12 +1,14 @@
 import { Chunk } from '@codemirror/merge';
+import { ChangeSet } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { adjacentChunkStart, applySelection, describeChunks, toText } from './chunks';
+import { diffConfig } from './lineFirstDiff';
 
 /** 对两段文本做 diff，返回改动块信息和"只应用部分块"的工具函数 */
 function setup(original: string, modified: string) {
   const a = toText(original);
   const b = toText(modified);
-  const infos = describeChunks(a, b, Chunk.build(a, b));
+  const infos = describeChunks(a, b, Chunk.build(a, b, diffConfig));
   const apply = (excludedIndexes: number[]) => {
     const excluded = new Set(excludedIndexes.map(index => infos[index].key));
     return applySelection(a, b, infos, key => excluded.has(key));
@@ -19,7 +21,7 @@ describe('adjacentChunkStart', () => {
   function walk(original: string, modified: string, cursor: number, direction: 'prev' | 'next'): number[] {
     const a = toText(original);
     const b = toText(modified);
-    const chunks = Chunk.build(a, b);
+    const chunks = Chunk.build(a, b, diffConfig);
     const stops: number[] = [];
     for (let next = adjacentChunkStart(chunks, cursor, b.length, direction); next !== undefined;
       next = adjacentChunkStart(chunks, next, b.length, direction)) stops.push(next);
@@ -84,6 +86,51 @@ describe('applySelection', () => {
     expect(apply([])).toBe('first\nsecond\n');
     expect(apply([0])).toBe('');
   });
+
+  it('大文件里只勾选其中一处：只有这一处用新内容', () => {
+    const lines = Array.from({ length: 700 }, (_, index) => `    const field${index} = form.getFieldValue('name${(index * 7) % 31}');`);
+    const withInserted = (positions: number[]) => lines
+      .flatMap((line, index) => (positions.includes(index) ? [`    setEdited${index}(false);`, line] : [line])).join('\n');
+    const { infos, apply } = setup(lines.join('\n'), withInserted([75, 225, 375, 525, 675]));
+    expect(infos).toHaveLength(5);
+    expect(apply([0, 2, 3, 4])).toBe(withInserted([225]));
+  });
+
+  it('在空行旁边再加空行：每一处都能单独勾选', () => {
+    for (const [original, modified] of [
+      ['\n}\n}\n', '\n\n}\n\n}\n'],
+      ['first\n\nsecond\nthird\n', 'first\n\n\n\nsecond\nTHIRD\n'],
+      ['\nab', '\n\nab'],
+      ['first\n\n\n\nsecond\nthird\n', 'first\n\nsecond\nTHIRD\n'],
+    ]) {
+      const { infos, apply } = setup(original, modified);
+      expect(apply(infos.map((_, index) => index))).toBe(original);
+      expect(apply([])).toBe(modified);
+    }
+  });
+
+  it('随机改动：全部勾选等于修改后的内容，全部不勾选等于原内容', () => {
+    let seed = 1;
+    // 固定种子的随机数，保证每次测试的内容一样
+    const random = (limit: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return Math.floor((seed / 2147483647) * limit);
+    };
+    const samples = ['', '', '}', '  return 1;', 'if (ready) {', '中文😀'];
+    const randomLines = (count: number) => Array.from({ length: count }, () => samples[random(samples.length)]);
+    for (let round = 0; round < 3000; round++) {
+      const originalLines = randomLines(1 + random(30));
+      const modifiedLines = [...originalLines];
+      for (let edit = random(4); edit >= 0; edit--) {
+        modifiedLines.splice(random(modifiedLines.length + 1), random(3), ...randomLines(random(3)));
+      }
+      const original = originalLines.join('\n');
+      const modified = modifiedLines.join('\n');
+      const { infos, apply } = setup(original, modified);
+      expect(apply(infos.map((_, index) => index))).toBe(original);
+      expect(apply([])).toBe(modified);
+    }
+  });
 });
 
 describe('describeChunks', () => {
@@ -97,5 +144,17 @@ describe('describeChunks', () => {
     const before = setup('a\nx\nb\nc\nd\ne\nf\ng\n', 'a\nY\nb\nc\nd\ne\nf\ng\n');
     const after = setup('a\nx\nb\nc\nd\ne\nf\ng\n', 'a\nY\nb\nc\nd\ne\nf\ng\nextra\n');
     expect(after.infos[0].key).toBe(before.infos[0].key);
+  });
+
+  it('编辑之后更新出来的改动块，和重新计算的一样', () => {
+    // 文件要足够长：CodeMirror 只重算编辑位置前后各 1000 个字符
+    const lines = Array.from({ length: 300 }, (_, index) => `const value${index} = ${index};`);
+    const original = toText(lines.join('\n'));
+    const before = toText(lines.map((line, index) => (index % 50 === 10 ? `${line} // changed` : line)).join('\n'));
+    const edit = ChangeSet.of({ from: before.line(150).from, insert: 'added();\n\n' }, before.length);
+    const after = edit.apply(before);
+    const updated = Chunk.updateB(Chunk.build(original, before, diffConfig), original, after, edit, diffConfig);
+    const ranges = (chunks: readonly Chunk[]) => chunks.map(chunk => [chunk.fromA, chunk.toA, chunk.fromB, chunk.toB]);
+    expect(ranges(updated)).toEqual(ranges(Chunk.build(original, after, diffConfig)));
   });
 });

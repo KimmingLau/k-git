@@ -1,4 +1,7 @@
 import { diff } from '@codemirror/merge';
+import { encodeLines, splitLines } from '../shared/lineCodes';
+
+export { splitLines };
 
 /**
  * 一处改动的类型：
@@ -25,36 +28,16 @@ interface LineChange {
   sideEnd: number;
 }
 
-/** 把文本拆成行，每一行带着自己的换行符。这样"文件末尾有没有换行"也能当作普通改动处理 */
-export function splitLines(content: string): string[] {
-  return content.match(/[^\n]*\n|[^\n]+/g) ?? [];
-}
-
 export function joinLines(lines: string[]): string {
   return lines.join('');
 }
 
-/** 字符编码里这一段是代理对专用的，不能拿来代表一行 */
-const SURROGATE_START = 0xd800;
-const SURROGATE_END = 0xdfff;
-const MAX_CODE = 0xffff;
-
-/**
- * 按行比较两段文本。
- * 做法：给每种不同的行分配一个字符，把整段文本变成一个字符串，再用字符级的 diff 比较。
- */
+/** 按行比较两段文本：先把每一行变成一个字符，再用字符级的 diff 比较 */
 function diffLines(base: string[], side: string[], codes: Map<string, number>): LineChange[] {
-  const encode = (lines: string[]) => lines.map(line => {
-    let code = codes.get(line);
-    if (code === undefined) {
-      code = codes.size + 1;
-      if (code >= SURROGATE_START) code += SURROGATE_END - SURROGATE_START + 1;
-      if (code > MAX_CODE) throw new Error('File has too many different lines to merge');
-      codes.set(line, code);
-    }
-    return String.fromCharCode(code);
-  }).join('');
-  return diff(encode(base), encode(side)).map(change => ({
+  const baseCodes = encodeLines(base, codes);
+  const sideCodes = encodeLines(side, codes);
+  if (baseCodes === undefined || sideCodes === undefined) throw new Error('File has too many different lines to merge');
+  return diff(baseCodes, sideCodes).map(change => ({
     baseStart: change.fromA, baseEnd: change.toA, sideStart: change.fromB, sideEnd: change.toB,
   }));
 }

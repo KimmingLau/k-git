@@ -5,6 +5,7 @@ import { drawSelection, EditorView, gutter, GutterMarker, highlightSpecialChars,
 import { ChunkSelection, DiffLanding } from '../shared/types';
 import { adjacentChunkStart, applySelection, ChunkInfo, describeChunks, toText } from './chunks';
 import { loadLanguage, syntaxColors } from './languages';
+import { diffConfig } from './lineFirstDiff';
 
 export interface DiffViewOptions {
   parent: HTMLElement;
@@ -211,6 +212,7 @@ export function createDiffView(options: DiffViewOptions): DiffView {
       highlightChanges: true,
       gutter: true,
       collapseUnchanged: collapse,
+      diffConfig,
     });
     view = mergeView.b;
     editors = [mergeView.a, mergeView.b];
@@ -225,6 +227,7 @@ export function createDiffView(options: DiffViewOptions): DiffView {
           highlightChanges: true,
           gutter: true,
           collapseUnchanged: collapse,
+          diffConfig,
           // 只保留"撤销这块改动"；"接受"在这里没有意义，渲染成一个不可见的占位
           mergeControls: options.editable
             ? (type, action) => {
