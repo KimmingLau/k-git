@@ -5,26 +5,39 @@ import { ChangedFile, ExtensionMessage } from '../shared/types';
 import { Icon, IconButton } from '../shared/ui';
 import { onMessage, postMessage } from '../shared/vscodeApi';
 import { formatFullTime } from './format';
+import RefChip from './RefChip';
+import { sortRefs } from './refs';
 import { useStore } from './store';
 
-/** 右侧的详情面板：选中提交的改动文件和提交信息 */
+/** 详情面板的标题行，右边是关闭按钮（只关详情，不关整个 Log 面板） */
+function Title({ icon, text }: { icon: string; text: string }) {
+  const setDetailsOpen = useStore(state => state.setDetailsOpen);
+  return (
+    <div className="details-title">
+      <Icon name={icon} />
+      <span className="kg-label" title={text}>{text}</span>
+      <IconButton icon="close" title={t('Close Details')} onClick={() => setDetailsOpen(false)} />
+    </div>
+  );
+}
+
+/** 右侧的详情面板：选中提交的改动文件、提交信息，以及指向它的全部分支和 tag */
 export default function Details() {
   const { commits, selected, detail, comparison, select } = useStore();
 
   if (comparison) {
     return (
       <div className="log-details">
-        <div className="details-title">
-          <Icon name="git-compare" />
-          <span>{t('{0} compared with the working tree', comparison.hash.slice(0, 7))}</span>
-        </div>
+        <Title icon="git-compare" text={t('{0} compared with the working tree', comparison.hash.slice(0, 7))} />
         <FileList files={comparison.files} source={`COMPARE:${comparison.hash}`} />
       </div>
     );
   }
-  if (selected.length === 0) return <div className="log-details"><div className="log-empty">{t('Select a commit to see its changes')}</div></div>;
-  if (selected.length > 1) return <div className="log-details"><div className="log-empty">{t('{0} commits selected', selected.length)}</div></div>;
-  if (!detail) return <div className="log-details"><div className="log-empty">{t('Loading…')}</div></div>;
+  if (selected.length > 1) return <div className="log-details"><Title icon="git-commit" text={t('{0} commits selected', selected.length)} /></div>;
+  const title = <Title icon="git-commit" text={selected[0].slice(0, 7)} />;
+  if (!detail) return <div className="log-details">{title}<div className="log-empty">{t('Loading…')}</div></div>;
+
+  const commit = commits.find(candidate => candidate.hash === detail.hash);
 
   const jumpTo = (hash: string) => {
     if (!commits.some(commit => commit.hash === hash)) return;
@@ -34,6 +47,7 @@ export default function Details() {
 
   return (
     <div className="log-details">
+      {title}
       <FileList files={detail.files} source={detail.hash} />
       <div className="commit-info">
         <div className="commit-subject">{detail.subject}</div>
@@ -55,6 +69,11 @@ export default function Details() {
             </span>
           )}
         </div>
+        {commit && commit.refs.length > 0 && (
+          <div className="commit-all-refs">
+            {sortRefs(commit.refs).map(ref => <RefChip key={`${ref.kind}:${ref.name}`} label={ref} color={commit.laneColor} />)}
+          </div>
+        )}
       </div>
     </div>
   );

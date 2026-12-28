@@ -23,6 +23,8 @@ interface LogState {
   detail?: CommitDetail;
   /** "和工作区比较"的结果；有值时详情面板显示它 */
   comparison?: { hash: string; files: ChangedFile[] };
+  /** 详情面板是否显示：点提交时打开，点关闭按钮或没有选中的提交时关闭 */
+  detailsOpen: boolean;
 
   setCommits: (commits: CommitNode[], hasMore: boolean, filters: LogFilters, userName?: string, dateFormat?: 'absolute' | 'relative') => void;
   setBranches: (branches: BranchInfo[]) => void;
@@ -31,6 +33,7 @@ interface LogState {
   select: (hashes: string[]) => void;
   setDetail: (detail: CommitDetail) => void;
   setComparison: (hash: string, files: ChangedFile[]) => void;
+  setDetailsOpen: (open: boolean) => void;
 }
 
 export const useStore = create<LogState>(set => ({
@@ -43,16 +46,18 @@ export const useStore = create<LogState>(set => ({
   loading: false,
   loaded: false,
   selected: [],
+  detailsOpen: false,
 
   // 刷新后还在列表里的提交保持选中
   setCommits: (commits, hasMore, filters, userName, dateFormat = 'absolute') => set(state => {
     const existing = new Set(commits.map(commit => commit.hash));
     const selected = state.selected.filter(hash => existing.has(hash));
     const keepDetail = selected.length === state.selected.length;
+    const comparison = keepDetail ? state.comparison : undefined;
     return {
-      commits, hasMore, filters, userName, dateFormat, loaded: true, selected,
+      commits, hasMore, filters, userName, dateFormat, loaded: true, selected, comparison,
       detail: keepDetail ? state.detail : undefined,
-      comparison: keepDetail ? state.comparison : undefined,
+      detailsOpen: state.detailsOpen && (selected.length > 0 || comparison !== undefined),
     };
   }),
   setBranches: branches => set({ branches }),
@@ -63,7 +68,9 @@ export const useStore = create<LogState>(set => ({
     // 换了选中的提交，旧的详情就不对了；同一个提交重复点击则保留
     detail: hashes.length === 1 && state.detail?.hash === hashes[0] ? state.detail : undefined,
     comparison: undefined,
+    detailsOpen: state.detailsOpen && hashes.length > 0,
   })),
   setDetail: detail => set({ detail }),
-  setComparison: (hash, files) => set({ comparison: { hash, files } }),
+  setComparison: (hash, files) => set({ comparison: { hash, files }, detailsOpen: true }),
+  setDetailsOpen: detailsOpen => set({ detailsOpen }),
 }));

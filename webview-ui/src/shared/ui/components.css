@@ -77,14 +77,16 @@ html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 
 /* ── 标签（分支、tag）：颜色取自它所在的图线 ── */
 .kg-chip {
-  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 3px; min-width: 0; max-width: 100%;
   height: 18px; padding: 0 7px;
   border-radius: var(--kg-chip-radius);
   font-size: 0.86em; line-height: 1;
   color: color-mix(in srgb, var(--lane, var(--kg-fg)) 62%, var(--kg-fg));
   background: color-mix(in srgb, var(--lane, var(--kg-fg)) 18%, transparent);
 }
-.kg-chip .codicon { font-size: 11px; color: inherit; }
+.kg-chip .codicon { font-size: 11px; color: inherit; flex-shrink: 0; }
+/* 放不下时名字末尾显示省略号；行高和标签一样高，字母下半部分才不会被裁掉 */
+.kg-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
 .kg-chip.is-head { color: var(--kg-accent-fg); background: var(--lane, var(--kg-accent)); font-weight: 600; }
 .kg-chip.is-tag { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kg-fg) 30%, transparent); color: var(--kg-muted); }
 

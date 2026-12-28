@@ -68,16 +68,17 @@ export function Checkbox({ state, onToggle, disabled, label }: {
 }
 
 /** 分支或 tag 的小标签。lane 是提交图里对应那条线的颜色 */
-export function Chip({ icon, lane, kind, children }: {
+export function Chip({ icon, lane, kind, title, children }: {
   icon?: string;
   lane?: string;
   kind?: 'head' | 'tag';
+  title?: string;
   children: React.ReactNode;
 }) {
   return (
-    <span className={`kg-chip${kind ? ` is-${kind}` : ''}`} style={lane ? { ['--lane' as string]: lane } : undefined}>
+    <span className={`kg-chip${kind ? ` is-${kind}` : ''}`} title={title} style={lane ? { ['--lane' as string]: lane } : undefined}>
       {icon && <Icon name={icon} />}
-      {children}
+      <span className="kg-chip-text">{children}</span>
     </span>
   );
 }

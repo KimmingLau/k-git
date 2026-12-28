@@ -10,7 +10,7 @@ import Toolbar from './Toolbar';
 const TOAST_MS = 3000;
 
 export default function App() {
-  const { setCommits, setBranches, setRepositories, setLoading, setDetail, setComparison } = useStore();
+  const { setCommits, setBranches, setRepositories, setLoading, setDetail, setComparison, detailsOpen } = useStore();
   const [toast, setToast] = useState('');
   // 右侧详情面板的宽度，拖动分隔条调整（往左拖变宽）
   const details = useDragResize(Math.max(280, Math.round(window.innerWidth * 0.32)), {
@@ -46,10 +46,14 @@ export default function App() {
         <Toolbar />
         <CommitList />
       </div>
-      <div className="log-splitter" onMouseDown={details.onMouseDown} />
-      <div className="log-side" style={{ width: details.size }}>
-        <Details />
-      </div>
+      {detailsOpen && (
+        <>
+          <div className="log-splitter" onMouseDown={details.onMouseDown} />
+          <div className="log-side" style={{ width: details.size }}>
+            <Details />
+          </div>
+        </>
+      )}
       {toast && <div className="kg-toast log-toast"><Icon name="pass-filled" />{toast}</div>}
     </div>
   );

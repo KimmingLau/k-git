@@ -35,16 +35,18 @@ body.kg-root { background: var(--vscode-panel-background, var(--kg-surface)); --
 /* 列表很窄时把作者一列藏起来，把地方留给提交标题 */
 @container (max-width: 460px) { .commit-author { display: none; } }
 .commit-row { gap: 6px; padding-left: 2px; }
-/* 面板窄的时候，标签和标题按各自宽度一起收缩，标签不会把标题挤没 */
-.commit-refs { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+/* 标签最多占行宽的三分之一，超出的部分由标签自己显示省略号，剩下的地方都留给提交标题 */
+.commit-refs { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; max-width: min(220px, 33%); }
+.commit-refs-more { flex-shrink: 0; font-size: 0.86em; color: var(--kg-muted); }
 .commit-row .kg-label { flex: 1 1 auto; }
 .commit-author { width: 110px; flex-shrink: 0; }
 .commit-time { width: 96px; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ── 详情 ── */
 .log-details { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.details-title { display: flex; align-items: center; gap: 8px; padding: 8px 14px 4px; font-weight: 600; }
-.details-title .codicon { color: var(--kg-muted); }
+.details-title { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 6px var(--kg-panel-pad) 2px 14px; font-weight: 600; }
+.details-title > .kg-label { flex: 1; white-space: nowrap; }
+.details-title > .codicon { color: var(--kg-muted); }
 .details-files { flex: 1; min-height: 60px; overflow-y: auto; padding: 4px 0; }
 .commit-info {
   flex-shrink: 0; max-height: 45%; overflow-y: auto;
@@ -55,5 +57,6 @@ body.kg-root { background: var(--vscode-panel-background, var(--kg-surface)); --
 .commit-subject { font-weight: 600; line-height: 1.4; }
 .commit-body { white-space: pre-wrap; line-height: 1.5; color: var(--kg-fg); }
 .commit-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.commit-all-refs { display: flex; flex-wrap: wrap; gap: 4px; }
 .parent-link { margin-left: 4px; color: var(--vscode-textLink-foreground); cursor: pointer; }
 .parent-link:hover { text-decoration: underline; }

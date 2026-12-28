@@ -142,7 +142,7 @@ export const zhCn: Record<string, string> = {
   'Reset Current Branch to Here…': '把当前分支重置到这里…',
   'Revert Commit': '撤销这个提交的改动',
   'Search commit message or hash': '搜索提交说明或提交号',
-  'Select a commit to see its changes': '选一个提交查看它的改动',
+  'Close Details': '关闭详情',
   'Showing history of {0}. Click to clear.': '正在显示 {0} 的历史。点击取消。',
   'User': '作者',
   '{0} commits selected': '选中了 {0} 个提交',

@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../shared/i18n';
-import { CommitNode, RefLabel, HistoryAction } from '../shared/types';
-import { Chip, MenuEntry, useContextMenu, useRowVirtualizer } from '../shared/ui';
+import { CommitNode, HistoryAction } from '../shared/types';
+import { MenuEntry, useContextMenu, useRowVirtualizer } from '../shared/ui';
 import { postMessage } from '../shared/vscodeApi';
 import { formatFullTime, formatRelativeTime, formatShortTime } from './format';
-import Graph, { graphWidth, laneColor } from './Graph';
+import Graph, { graphWidth } from './Graph';
+import RefChip from './RefChip';
+import { sortRefs } from './refs';
 import { useStore } from './store';
 
-const REF_ICONS: Record<RefLabel['kind'], string> = { branch: 'git-branch', remote: 'cloud', tag: 'tag', head: 'target' };
-
 export default function CommitList() {
-  const { commits, hasMore, loading, loaded, selected, select, dateFormat } = useStore();
+  const { commits, hasMore, loading, loaded, selected, select, detailsOpen, setDetailsOpen, dateFormat } = useStore();
   /** Shift 连选的起点 */
   const [anchor, setAnchor] = useState<string>();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -26,6 +26,11 @@ export default function CommitList() {
   useEffect(() => {
     if (hasMore && !loading && lastVisible >= commits.length - 20) postMessage({ type: 'loadMoreCommits' });
   }, [lastVisible, hasMore, loading, commits.length]);
+
+  // 详情面板打开后列表会变矮，刚点的那一行可能被挤出可见范围，把它滚回来
+  useEffect(() => {
+    if (detailsOpen) scrollRef.current?.querySelector('.commit-row.is-selected')?.scrollIntoView({ block: 'nearest' });
+  }, [detailsOpen]);
 
   const selectSingle = (commit: CommitNode) => {
     setAnchor(commit.hash);
@@ -43,6 +48,7 @@ export default function CommitList() {
       select(commits.slice(Math.min(from, to), Math.max(from, to) + 1).map(candidate => candidate.hash));
     } else {
       selectSingle(commit);
+      setDetailsOpen(true);
     }
   };
 
@@ -127,6 +133,7 @@ export default function CommitList() {
       <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
         {items.map(item => {
           const commit = commits[item.index];
+          const refs = sortRefs(commit.refs);
           return (
             <div
               key={commit.hash}
@@ -136,18 +143,13 @@ export default function CommitList() {
               onContextMenu={event => onContextMenu(event, commit)}
             >
               <Graph commit={commit} width={width} height={item.size} isFirst={item.index === 0} />
-              {commit.refs.length > 0 && (
+              {/* 只显示最重要的一个标签，其余的合并成 +N；全部标签在详情面板里 */}
+              {refs.length > 0 && (
                 <span className="commit-refs">
-                  {commit.refs.map(ref => (
-                    <Chip
-                      key={`${ref.kind}:${ref.name}`}
-                      icon={REF_ICONS[ref.kind]}
-                      lane={laneColor(commit.laneColor)}
-                      kind={ref.current ? 'head' : ref.kind === 'tag' ? 'tag' : undefined}
-                    >
-                      {ref.name}
-                    </Chip>
-                  ))}
+                  <RefChip label={refs[0]} color={commit.laneColor} />
+                  {refs.length > 1 && (
+                    <span className="commit-refs-more" title={refs.map(ref => ref.name).join('\n')}>+{refs.length - 1}</span>
+                  )}
                 </span>
               )}
               <span className={`kg-label${commit.isHead ? ' is-strong' : ''}`} title={commit.subject}>{commit.subject}</span>
