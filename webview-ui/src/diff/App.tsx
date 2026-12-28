@@ -7,7 +7,7 @@ import { createDiffView, DiffView } from './editor';
 
 type LoadedDiff = Extract<ExtensionMessage, { type: 'loadDiff' }>;
 
-interface SavedState { layout: 'split' | 'unified'; collapse: boolean }
+interface SavedState { layout: 'split' | 'unified'; collapse: boolean; splitRatio?: number }
 
 /** 停止输入多久后把改动写回文件 */
 const SAVE_DELAY_MS = 500;
@@ -17,6 +17,8 @@ export default function App() {
   const [diff, setDiff] = useState<LoadedDiff | null>(null);
   const [layout, setLayout] = useState<'split' | 'unified'>(saved?.layout ?? 'split');
   const [collapse, setCollapse] = useState(saved?.collapse ?? true);
+  /** 左右对比时左侧占的宽度比例，切换文件后保持不变 */
+  const [splitRatio, setSplitRatio] = useState(saved?.splitRatio ?? 0.5);
   const [position, setPosition] = useState({ current: 0, total: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<DiffView | null>(null);
@@ -39,12 +41,16 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  useEffect(() => setState<SavedState>({ layout, collapse }), [layout, collapse]);
+  useEffect(() => setState<SavedState>({ layout, collapse, splitRatio }), [layout, collapse, splitRatio]);
 
   const text = diff?.content.kind === 'text' ? diff.content : undefined;
+  /** 文件只存在于一边时只显示一栏；另一边是空的，没有可对比的内容 */
+  const onlySide = text?.onlySide;
+  const original = onlySide ? '' : text?.original ?? '';
+  const modified = (onlySide === 'original' ? text?.original : text?.modified) ?? '';
   // 这些东西变了就要重建编辑器；只是右侧内容或勾选情况变了则原地更新
   const viewKey = text && diff
-    ? JSON.stringify([diff.path, diff.source, layout, collapse, diff.editable, diff.selection !== undefined, text.original])
+    ? JSON.stringify([diff.path, diff.source, layout, collapse, diff.editable, diff.selection !== undefined, onlySide, original])
     : '';
 
   useEffect(() => {
@@ -54,9 +60,11 @@ export default function App() {
     const view = createDiffView({
       parent: containerRef.current,
       path: filePath,
-      original: text.original,
-      modified: text.modified,
-      layout,
+      original,
+      modified,
+      layout: onlySide ? 'unified' : layout,
+      singleSide: onlySide !== undefined,
+      splitRatio,
       editable: diff.editable,
       selection: diff.selection,
       collapseUnchanged: collapse,
@@ -80,6 +88,7 @@ export default function App() {
         postMessage({ type: 'setChunkSelection', path: filePath, excluded, total, partialContent, basedOn });
       },
       onPositionChange: (current, total) => setPosition({ current, total }),
+      onSplitRatioChange: setSplitRatio,
     });
     viewRef.current = view;
     return () => {
@@ -94,7 +103,7 @@ export default function App() {
   useEffect(() => {
     const view = viewRef.current;
     if (!view || !text || !diff) return;
-    if (!dirtyRef.current && view.modified() !== text.modified.replace(/\r\n?/g, '\n')) view.setModified(text.modified);
+    if (!dirtyRef.current && view.modified() !== modified.replace(/\r\n?/g, '\n')) view.setModified(modified);
     if (diff.selection) view.setSelection(diff.selection);
     if (diff.landing) view.land(diff.landing);
   }, [diff]);
@@ -118,7 +127,9 @@ export default function App() {
     return <div className="diff-app"><div className="diff-notice">{t('Select a file to see its differences')}</div></div>;
   }
 
-  const sides = diff.originalLabel ? `${diff.originalLabel}  →  ${diff.modifiedLabel}` : diff.modifiedLabel;
+  const compared = diff.originalLabel ? `${diff.originalLabel}  →  ${diff.modifiedLabel}` : diff.modifiedLabel;
+  const presence = onlySide === 'modified' ? t('New file') : t('Deleted file');
+  const sides = onlySide ? presence : compared;
 
   return (
     <div className="diff-app">
@@ -130,9 +141,10 @@ export default function App() {
         <IconButton
           icon={layout === 'split' ? 'diff-single' : 'split-horizontal'}
           title={layout === 'split' ? t('Show Unified') : t('Show Side by Side')}
+          disabled={onlySide !== undefined}
           onClick={() => setLayout(layout === 'split' ? 'unified' : 'split')}
         />
-        <IconButton icon="fold" title={t('Collapse Unchanged Lines')} active={collapse} onClick={() => setCollapse(!collapse)} />
+        <IconButton icon="fold" title={t('Collapse Unchanged Lines')} active={collapse} disabled={onlySide !== undefined} onClick={() => setCollapse(!collapse)} />
         <span className="diff-path" title={diff.oldPath ? `${diff.oldPath} → ${diff.path}` : diff.path}>
           <Icon name="file" />
           {diff.path}
@@ -144,15 +156,18 @@ export default function App() {
         <IconButton icon="go-to-file" title={t('Open File')} onClick={() => postMessage({ type: 'openInEditor', path: diff.path })} />
       </div>
 
-      {text && <div className="diff-editor" ref={containerRef} />}
+      {text && <div className={`diff-editor${onlySide ? ' is-single' : ''}${onlySide === 'original' ? ' is-deleted' : ''}`} ref={containerRef} />}
       {diff.content.kind === 'binary' && <div className="diff-notice">{t('Binary file. Differences cannot be shown.')}</div>}
       {diff.content.kind === 'tooLarge' && <div className="diff-notice">{t('This file is too large to show differences.')}</div>}
       {diff.content.kind === 'image' && (
         <div className="diff-images">
-          {[diff.content.original, diff.content.modified].map((image, index) => (
-            <figure key={index}>
-              <figcaption>{index === 0 ? diff.originalLabel : diff.modifiedLabel}</figcaption>
-              {image ? <img src={image} alt="" /> : <div className="diff-notice">{t('The file does not exist on this side')}</div>}
+          {[
+            { image: diff.content.original, label: diff.originalLabel },
+            { image: diff.content.modified, label: diff.modifiedLabel },
+          ].filter(side => side.image).map(side => (
+            <figure key={side.label}>
+              <figcaption>{side.label}</figcaption>
+              <img src={side.image} alt="" />
             </figure>
           ))}
         </div>

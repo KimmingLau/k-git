@@ -98,6 +98,8 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - The controller sends both file contents (`loadDiff.content`), not a patch. `src/git/diffContent.ts` reads the two sides and classifies text / image / binary / too large.
 - `editor.ts` wraps `@codemirror/merge` (split `MergeView` or `unifiedMergeView`), adds the per-chunk checkbox gutter and revert buttons. `languages.ts` lazy-loads syntax highlighting by file extension.
 - `lineFirstDiff.ts` compares by line first, then by character inside the changed lines. Always pass its `diffConfig` to `Chunk.build` and to the merge views: the merge views' own default gives up on large files and marks everything between the first and the last change.
+- `splitPanes.ts` adds the draggable divider (the revert column when editable, a narrow bar when read-only) and the bottom scrollbars of the split view. Both editors are as tall as the whole file, so their own horizontal scrollbars sit at the end of the file and are hidden; the ones at the bottom are synced copies.
+- Files that exist on one side only (`DiffContent.onlySide`: added or deleted) are shown in a single pane: the unified view of that side against an empty original, whatever layout the user chose.
 - Previous / next change moves on to the adjacent file at either end (`openAdjacentFileDiff` with `landing`, answered by `loadDiff.landing`).
 - Checking a file or chunk must not run git: the controller re-sends the cached `loadChanges` and a `loadChunkSelection`.
 - Local changes are editable; edits are debounced and written back with `writeFile` (line endings of the file on disk are kept).

@@ -72,7 +72,10 @@ export function toDiffContent(filePath: string, original?: Buffer, modified?: Bu
   }
   if (isBinary(original) || isBinary(modified)) return { kind: 'binary' };
   if (largest > MAX_TEXT_BYTES) return { kind: 'tooLarge' };
-  return { kind: 'text', original: original?.toString('utf8') ?? '', modified: modified?.toString('utf8') ?? '' };
+  const content: DiffContent = { kind: 'text', original: original?.toString('utf8') ?? '', modified: modified?.toString('utf8') ?? '' };
+  if (!original && modified) content.onlySide = 'modified';
+  if (original && !modified) content.onlySide = 'original';
+  return content;
 }
 
 /** 和 git 一样的判断方法：开头一段里有 NUL 字节就当作二进制文件 */

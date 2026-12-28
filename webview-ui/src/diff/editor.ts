@@ -6,6 +6,7 @@ import { ChunkSelection, DiffLanding } from '../shared/types';
 import { adjacentChunkStart, applySelection, ChunkInfo, describeChunks, toText } from './chunks';
 import { loadLanguage, syntaxColors } from './languages';
 import { diffConfig } from './lineFirstDiff';
+import { setUpSplitPanes } from './splitPanes';
 
 export interface DiffViewOptions {
   parent: HTMLElement;
@@ -13,6 +14,10 @@ export interface DiffViewOptions {
   original: string;
   modified: string;
   layout: 'split' | 'unified';
+  /** 文件只存在于一边（新增或删除）：整个文件都是改动，不标具体的字，也没有可以撤销回去的内容 */
+  singleSide: boolean;
+  /** 左右对比时左侧占的宽度比例，0 到 1 */
+  splitRatio: number;
   /** 右侧能否编辑 */
   editable: boolean;
   /** 代码块勾选情况；undefined 表示不显示勾选框 */
@@ -26,6 +31,8 @@ export interface DiffViewOptions {
   onSelectionChange: (excluded: string[], total: number, partialContent: string, basedOn: string) => void;
   /** 改动块的数量或当前所在的块变了，用来更新工具栏上的计数 */
   onPositionChange: (current: number, total: number) => void;
+  /** 用户拖动了左右两侧中间的分割线 */
+  onSplitRatioChange: (ratio: number) => void;
 }
 
 export interface DiffView {
@@ -200,6 +207,7 @@ export function createDiffView(options: DiffViewOptions): DiffView {
   };
 
   let mergeView: MergeView | undefined;
+  let cleanUpSplitPanes: (() => void) | undefined;
   let view: EditorView;
   let editors: EditorView[];
   if (options.layout === 'split') {
@@ -214,6 +222,7 @@ export function createDiffView(options: DiffViewOptions): DiffView {
       collapseUnchanged: collapse,
       diffConfig,
     });
+    cleanUpSplitPanes = setUpSplitPanes(mergeView, options.parent, options.splitRatio, options.onSplitRatioChange);
     view = mergeView.b;
     editors = [mergeView.a, mergeView.b];
   } else {
@@ -224,12 +233,12 @@ export function createDiffView(options: DiffViewOptions): DiffView {
         modifiedExtensions,
         unifiedMergeView({
           original: originalText,
-          highlightChanges: true,
+          highlightChanges: !options.singleSide,
           gutter: true,
           collapseUnchanged: collapse,
           diffConfig,
           // 只保留"撤销这块改动"；"接受"在这里没有意义，渲染成一个不可见的占位
-          mergeControls: options.editable
+          mergeControls: options.editable && !options.singleSide
             ? (type, action) => {
                 const button = type === 'reject' ? revertButton() : document.createElement('span');
                 button.onmousedown = action;
@@ -254,7 +263,10 @@ export function createDiffView(options: DiffViewOptions): DiffView {
   };
 
   return {
-    destroy: () => (mergeView ?? view).destroy(),
+    destroy: () => {
+      cleanUpSplitPanes?.();
+      (mergeView ?? view).destroy();
+    },
     move: direction => {
       const chunks = getChunks(view.state)?.chunks ?? [];
       const start = adjacentChunkStart(chunks, view.state.selection.main.head, view.state.doc.length, direction);

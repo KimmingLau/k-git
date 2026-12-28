@@ -123,7 +123,8 @@ export interface ChangeEntry {
 
 /** diff 界面要显示的内容 */
 export type DiffContent =
-  | { kind: 'text'; original: string; modified: string }
+  /** onlySide：文件只存在于这一边（新增的只有 modified，删除的只有 original）；两边都有时不传 */
+  | { kind: 'text'; original: string; modified: string; onlySide?: 'original' | 'modified' }
   /** 图片：两侧各是一个 data URI，那一侧没有文件时为 undefined */
   | { kind: 'image'; original?: string; modified?: string }
   | { kind: 'binary' }

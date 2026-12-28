@@ -244,6 +244,25 @@ describe('SidebarController', () => {
   });
 });
 
+describe('只存在于一边的文件', () => {
+  it('新增和删除的文件标明只有哪一边有内容，两边都有的不标', async () => {
+    const { app, last, repo } = await setup('dirty');
+    repo.write('empty.txt', '');
+    await app.sidebar.receive({ type: 'ready' });
+    const onlySideOf = async (path: string) => {
+      await app.sidebar.receive({ type: 'showChangeDiff', path });
+      const { content } = last('diff', 'loadDiff')!;
+      return content.kind === 'text' ? content.onlySide : content.kind;
+    };
+    expect(await onlySideOf('new dir/新文件.txt')).toBe('modified');
+    expect(await onlySideOf('staged-new.txt')).toBe('modified');
+    expect(await onlySideOf('empty.txt')).toBe('modified');
+    expect(await onlySideOf('will-delete.txt')).toBe('original');
+    expect(await onlySideOf('src/main.ts')).toBeUndefined();
+    expect(await onlySideOf('was renamed.txt')).toBeUndefined();
+  });
+});
+
 describe('在 diff 里切换文件', () => {
   /** 从 firstPath 开始一直点"下一个文件"，返回依次显示的文件 */
   async function walk({ app, last }: Awaited<ReturnType<typeof setup>>, firstPath: string, count: number): Promise<string[]> {

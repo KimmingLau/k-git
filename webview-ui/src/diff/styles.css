@@ -19,13 +19,16 @@ body.kg-root { background: var(--vscode-editor-background); }
 
 .diff-notice { padding: 40px 20px; text-align: center; color: var(--kg-muted); }
 .diff-images { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; overflow: auto; }
+.diff-images figure:only-child { grid-column: 1 / -1; }
 .diff-images figure { margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .diff-images figcaption { color: var(--kg-muted); }
 .diff-images img { max-width: 100%; border: 1px solid var(--kg-border); border-radius: var(--kg-control-radius); }
 
 /* ── 编辑器 ── */
-.diff-editor { flex: 1; min-height: 0; overflow: hidden; }
-.diff-editor .cm-mergeView, .diff-editor > .cm-editor { height: 100%; }
+.diff-editor { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.diff-editor .cm-mergeView, .diff-editor > .cm-editor { flex: 1; min-height: 0; }
+/* 文件很短时分割线也要到底，否则下面的空白处拖不到 */
+.diff-editor .cm-mergeViewEditors { min-height: 100%; }
 
 /* 整行的底色：左侧（旧）偏红，右侧（新）偏绿 */
 .diff-editor .cm-merge-a .cm-changedLine,
@@ -37,6 +40,12 @@ body.kg-root { background: var(--vscode-editor-background); }
 .diff-editor .cm-insertedLine {
   background: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.18)) !important;
 }
+/* 新增和删除的文件只显示一栏，整个文件都是改动：只留整行的底色，文字上不再叠一层；删除的用红色 */
+.diff-editor.is-single .cm-insertedLine { background: none !important; }
+.diff-editor.is-deleted .cm-merge-b .cm-changedLine {
+  background: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.14)) !important;
+}
+.diff-editor.is-deleted .cm-merge-b .cm-changedLineGutter { background: var(--kg-deleted) !important; }
 /* 行内具体改了哪几个字符：颜色再深一档 */
 .diff-editor .cm-merge-a .cm-changedText,
 .diff-editor .cm-deletedChunk .cm-deletedText {
@@ -48,6 +57,18 @@ body.kg-root { background: var(--vscode-editor-background); }
   border-radius: 3px;
 }
 .diff-editor .cm-deletedChunk del, .diff-editor .cm-deletedLine { text-decoration: none; }
+
+/* 左右两侧底部的横向滚动条。编辑器自带的在文件末尾，藏起来不用 */
+.diff-scrollbars { display: flex; flex-shrink: 0; }
+.diff-scrollbars.is-hidden { display: none; }
+.diff-scrollbar { overflow-x: auto; overflow-y: hidden; }
+.diff-scrollbar > div { height: 1px; }
+.diff-editor .cm-mergeView .cm-scroller { scrollbar-width: none; }
+.diff-editor .cm-mergeView .cm-scroller::-webkit-scrollbar { display: none; }
+
+/* 左右两侧中间的分割线，可以拖动。能编辑时它就是下面那列撤销按钮 */
+.diff-divider { flex-shrink: 0; width: 7px; cursor: ew-resize; touch-action: none; user-select: none; border-left: 1px solid var(--kg-border); transition: background var(--kg-ease); }
+.diff-divider:hover, .diff-divider.is-dragging { background: var(--kg-accent-soft); }
 
 /* 两栏之间放"撤销这块改动"按钮的窄列 */
 .diff-editor .cm-merge-revert {
@@ -63,9 +84,8 @@ body.kg-root { background: var(--vscode-editor-background); }
 }
 .kg-revert-chunk:hover { background: var(--kg-hover); color: var(--kg-fg); }
 .diff-editor .cm-merge-revert button { position: absolute; }
-/* 单栏视图：按钮要跟着自己那处改动走，不加定位的话会全部叠在编辑器顶部 */
-.diff-editor .cm-deletedChunk { position: relative; }
-.diff-editor .cm-deletedChunk .cm-chunkButtons { top: 1px; }
+/* 单栏视图：按钮跟着自己那处改动走，并且始终贴在可见区域的右边，代码很宽时也不会跑到外面。高度为 0，不占行 */
+.diff-editor .cm-deletedChunk .cm-chunkButtons { position: sticky; width: max-content; height: 0; margin-left: auto; }
 /* CodeMirror 默认把这里的按钮设成白字，浅色主题下看不见 */
 .diff-editor .cm-deletedChunk .kg-revert-chunk { color: var(--kg-muted); }
 .diff-editor .cm-deletedChunk .kg-revert-chunk:hover { color: var(--kg-fg); }
