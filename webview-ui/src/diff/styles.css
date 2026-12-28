@@ -63,7 +63,12 @@ body.kg-root { background: var(--vscode-editor-background); }
 }
 .kg-revert-chunk:hover { background: var(--kg-hover); color: var(--kg-fg); }
 .diff-editor .cm-merge-revert button { position: absolute; }
+/* 单栏视图：按钮要跟着自己那处改动走，不加定位的话会全部叠在编辑器顶部 */
+.diff-editor .cm-deletedChunk { position: relative; }
 .diff-editor .cm-deletedChunk .cm-chunkButtons { top: 1px; }
+/* CodeMirror 默认把这里的按钮设成白字，浅色主题下看不见 */
+.diff-editor .cm-deletedChunk .kg-revert-chunk { color: var(--kg-muted); }
+.diff-editor .cm-deletedChunk .kg-revert-chunk:hover { color: var(--kg-fg); }
 
 /* 改动块旁边的勾选框 */
 .kg-chunk-gutter { padding: 0 2px; }
@@ -71,13 +76,13 @@ body.kg-root { background: var(--vscode-editor-background); }
 .kg-chunk-gutter .kg-check { background-color: var(--vscode-editor-background); }
 .kg-chunk-gutter .kg-check.is-checked { background-color: var(--kg-accent); }
 
-/* 折叠起来的未改动代码 */
+/* 折叠起来的未改动代码。上下间距用透明边框而不用外边距：编辑器算高度时不含外边距，会让行号和代码行错开 */
 .diff-editor .cm-collapsedLines {
-  margin: 2px 8px; padding: 2px 12px;
-  border-radius: var(--kg-button-radius); background: var(--kg-hover) !important; color: var(--kg-muted) !important;
+  margin: 0 8px; padding: 2px 12px; border: solid transparent; border-width: 2px 0;
+  border-radius: var(--kg-button-radius); background: var(--kg-hover) padding-box !important; color: var(--kg-muted) !important;
   font-family: var(--vscode-font-family); font-size: 12px; text-align: center; cursor: pointer;
 }
-.diff-editor .cm-collapsedLines:hover { background: var(--kg-accent-soft) !important; color: var(--kg-fg) !important; }
+.diff-editor .cm-collapsedLines:hover { background: var(--kg-accent-soft) padding-box !important; color: var(--kg-fg) !important; }
 
 /* ── 窄窗口 ──（放在最后，这样能盖过上面的规则） */
 @media (max-width: 320px) { .diff-path, .diff-sides { display: none; } }
