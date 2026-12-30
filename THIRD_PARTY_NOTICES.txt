@@ -1774,7 +1774,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------
 
-Feather icons (media/git-plus.svg) — MIT
+Feather icons (media/k-git.svg) — MIT
 
 Copyright (c) 2013-2023 Cole Bemis
 

@@ -25,79 +25,79 @@
   },
   "activationEvents": [
     "workspaceContains:.git",
-    "onWebviewPanel:gitPlusLog"
+    "onWebviewPanel:kGitLog"
   ],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
       {
-        "command": "git-plus.showLog",
+        "command": "k-git.showLog",
         "title": "%command.showLog%",
         "icon": "$(git-commit)"
       },
       {
-        "command": "git-plus.openLogWindow",
+        "command": "k-git.openLogWindow",
         "title": "%command.openLogWindow%",
         "icon": "$(empty-window)"
       },
       {
-        "command": "git-plus.openCommit",
+        "command": "k-git.openCommit",
         "title": "%command.openCommit%",
         "icon": "$(git-pull-request)"
       },
       {
-        "command": "git-plus.openMerge",
+        "command": "k-git.openMerge",
         "title": "%command.openMerge%",
         "icon": "$(git-merge)"
       },
       {
-        "command": "git-plus.refreshBranches",
+        "command": "k-git.refreshBranches",
         "title": "%command.refresh%",
         "icon": "$(refresh)"
       },
       {
-        "command": "git-plus.fetchAll",
+        "command": "k-git.fetchAll",
         "title": "%command.fetchAll%"
       },
       {
-        "command": "git-plus.updateProject",
+        "command": "k-git.updateProject",
         "title": "%command.updateProject%"
       },
       {
-        "command": "git-plus.push",
+        "command": "k-git.push",
         "title": "%command.push%"
       },
       {
-        "command": "git-plus.switchBranch",
+        "command": "k-git.switchBranch",
         "title": "%command.switchBranch%"
       },
       {
-        "command": "git-plus.annotate",
+        "command": "k-git.annotate",
         "title": "%command.annotate%",
         "category": "K-Git"
       },
       {
-        "command": "git-plus.fileHistory",
+        "command": "k-git.fileHistory",
         "title": "%command.fileHistory%",
         "category": "K-Git"
       },
       {
-        "command": "git-plus.selectionHistory",
+        "command": "k-git.selectionHistory",
         "title": "%command.selectionHistory%",
         "category": "K-Git"
       },
       {
-        "command": "git-plus.compareWithHead",
+        "command": "k-git.compareWithHead",
         "title": "%command.compareWithHead%",
         "category": "K-Git"
       },
       {
-        "command": "git-plus.compareWithBranch",
+        "command": "k-git.compareWithBranch",
         "title": "%command.compareWithBranch%",
         "category": "K-Git"
       },
       {
-        "command": "git-plus.rollbackFile",
+        "command": "k-git.rollbackFile",
         "title": "%command.rollbackFile%",
         "category": "K-Git"
       }
@@ -105,35 +105,35 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "git-plus",
+          "id": "k-git",
           "title": "K-Git",
-          "icon": "media/git-plus.svg"
+          "icon": "media/k-git.svg"
         }
       ],
       "panel": [
         {
-          "id": "git-plus-log",
+          "id": "k-git-log",
           "title": "Git Log",
-          "icon": "media/git-plus.svg"
+          "icon": "media/k-git.svg"
         },
         {
-          "id": "git-plus-scm",
+          "id": "k-git-scm",
           "title": "%panel.sourceControl%",
           "icon": "$(source-control)"
         }
       ]
     },
     "views": {
-      "git-plus": [
+      "k-git": [
         {
-          "id": "git-plus.sidebarView",
+          "id": "k-git.sidebarView",
           "name": "K-Git",
           "type": "webview"
         }
       ],
-      "git-plus-log": [
+      "k-git-log": [
         {
-          "id": "git-plus.logView",
+          "id": "k-git.logView",
           "name": "Git Log",
           "type": "webview"
         }
@@ -142,76 +142,76 @@
     "menus": {
       "view/title": [
         {
-          "command": "git-plus.refreshBranches",
-          "when": "view == git-plus.sidebarView",
+          "command": "k-git.refreshBranches",
+          "when": "view == k-git.sidebarView",
           "group": "navigation"
         },
         {
-          "command": "git-plus.openLogWindow",
-          "when": "view == git-plus.logView && !git-plus.logInWindow",
+          "command": "k-git.openLogWindow",
+          "when": "view == k-git.logView && !k-git.logInWindow",
           "group": "navigation"
         }
       ],
       "view/item/context": [],
-      "git-plus.fileMenu": [
+      "k-git.fileMenu": [
         {
-          "command": "git-plus.annotate",
+          "command": "k-git.annotate",
           "group": "1_blame@1"
         },
         {
-          "command": "git-plus.fileHistory",
+          "command": "k-git.fileHistory",
           "group": "2_history@1"
         },
         {
-          "command": "git-plus.selectionHistory",
+          "command": "k-git.selectionHistory",
           "group": "2_history@2",
           "when": "editorTextFocus && editorHasSelection"
         },
         {
-          "command": "git-plus.compareWithHead",
+          "command": "k-git.compareWithHead",
           "group": "3_compare@1",
           "when": "resourceScheme == file"
         },
         {
-          "command": "git-plus.compareWithBranch",
+          "command": "k-git.compareWithBranch",
           "group": "3_compare@2",
           "when": "resourceScheme == file"
         },
         {
-          "command": "git-plus.rollbackFile",
+          "command": "k-git.rollbackFile",
           "group": "4_rollback@1",
           "when": "resourceScheme == file"
         }
       ],
       "editor/context": [
         {
-          "submenu": "git-plus.fileMenu",
+          "submenu": "k-git.fileMenu",
           "group": "9_kgit",
           "when": "resourceScheme == file || resourceScheme == k-git-revision"
         }
       ],
       "editor/title/context": [
         {
-          "submenu": "git-plus.fileMenu",
+          "submenu": "k-git.fileMenu",
           "group": "9_kgit",
           "when": "resourceScheme == file"
         }
       ],
       "explorer/context": [
         {
-          "submenu": "git-plus.fileMenu",
+          "submenu": "k-git.fileMenu",
           "group": "9_kgit",
           "when": "!explorerResourceIsFolder"
         }
       ],
       "editor/title": [
         {
-          "command": "git-plus.annotate",
+          "command": "k-git.annotate",
           "group": "9_kgit@1",
           "when": "resourceScheme == file || resourceScheme == k-git-revision"
         },
         {
-          "command": "git-plus.fileHistory",
+          "command": "k-git.fileHistory",
           "group": "9_kgit@2",
           "when": "resourceScheme == file || resourceScheme == k-git-revision"
         }
@@ -219,12 +219,12 @@
     },
     "keybindings": [
       {
-        "command": "git-plus.showLog",
+        "command": "k-git.showLog",
         "key": "ctrl+alt+l",
         "mac": "cmd+alt+l"
       },
       {
-        "command": "git-plus.openCommit",
+        "command": "k-git.openCommit",
         "key": "ctrl+alt+k",
         "mac": "cmd+alt+k"
       }
@@ -288,7 +288,7 @@
     },
     "submenus": [
       {
-        "id": "git-plus.fileMenu",
+        "id": "k-git.fileMenu",
         "label": "K-Git"
       }
     ]

@@ -1,13 +1,16 @@
 import * as vscode from 'vscode';
 import { t } from '../i18n';
 
-/** 底部面板里用来放“源代码管理”的标签页（package.json 里的 git-plus-scm）。里面没有视图时编辑器不显示它 */
-const SOURCE_CONTROL_PANEL = 'workbench.view.extension.git-plus-scm';
+/** 底部面板里用来放“源代码管理”的标签页（package.json 里的 k-git-scm）。里面没有视图时编辑器不显示它 */
+const SOURCE_CONTROL_PANEL = 'workbench.view.extension.k-git-scm';
 const BUILT_IN_VIEWS = ['workbench.scm', 'workbench.scm.repositories', 'workbench.scm.history'];
 /** Cursor 放在“源代码管理”里的 Agent Review */
 const AGENT_REVIEW_VIEW = 'bugbot';
-/** 已经问过用户，不用再问 */
-const DONE_KEY = 'sourceControlReplaced';
+/**
+ * 已经问过用户，不用再问。
+ * 0.2.5 及更早的版本记在 sourceControlReplaced 里。后来底部面板改了 ID，以前移过去的视图会回到左侧，所以换个名字再问一次。
+ */
+const DONE_KEY = 'sourceControlMoveAsked';
 
 /**
  * 第一次启动时，问用户要不要把左侧“源代码管理”里的视图都移到底部面板。它空了以后，编辑器会自动去掉它的图标。

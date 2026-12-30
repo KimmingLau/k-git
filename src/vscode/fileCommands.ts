@@ -39,7 +39,7 @@ export function registerFileCommands(app: App, repos: RepositoryManager, annotat
   };
 
   return [
-    register('git-plus.annotate', async (uri?: vscode.Uri) => {
+    register('k-git.annotate', async (uri?: vscode.Uri) => {
       const active = vscode.window.activeTextEditor;
       // 从资源管理器点的文件可能还没打开，先打开它
       const editor = uri && uri.toString() !== active?.document.uri.toString()
@@ -47,8 +47,8 @@ export function registerFileCommands(app: App, repos: RepositoryManager, annotat
         : active;
       if (editor) await annotator.toggle(editor);
     }),
-    register('git-plus.fileHistory', async (uri?: vscode.Uri) => app.log.showFileHistory((await targetOf(uri)).path)),
-    register('git-plus.selectionHistory', async () => {
+    register('k-git.fileHistory', async (uri?: vscode.Uri) => app.log.showFileHistory((await targetOf(uri)).path)),
+    register('k-git.selectionHistory', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
       const { start, end } = editor.selection;
@@ -56,29 +56,29 @@ export function registerFileCommands(app: App, repos: RepositoryManager, annotat
       const lastLine = end.character === 0 && end.line > start.line ? end.line : end.line + 1;
       await app.log.showFileHistory((await targetOf(editor.document.uri)).path, { start: start.line + 1, end: lastLine });
     }),
-    register('git-plus.compareWithHead', async (uri?: vscode.Uri) => {
+    register('k-git.compareWithHead', async (uri?: vscode.Uri) => {
       const target = await targetOf(uri);
       await app.diff.show(target.repository, 'LOCAL', target.path, noNavigation);
     }),
-    register('git-plus.compareWithBranch', async (uri?: vscode.Uri) => {
+    register('k-git.compareWithBranch', async (uri?: vscode.Uri) => {
       const target = await targetOf(uri);
       await app.refs.compareFile(target.repository, target.path);
     }),
-    register('git-plus.rollbackFile', async (uri?: vscode.Uri) => {
+    register('k-git.rollbackFile', async (uri?: vscode.Uri) => {
       const target = await targetOf(uri);
       await app.sidebar.receive({ type: 'rollbackChanges', paths: [target.path] });
     }),
 
     // ── 标注的悬停提示里的链接 ──
-    register('git-plus.showCommitInLog', async (repositoryId: string, hash: string) => {
+    register('k-git.showCommitInLog', async (repositoryId: string, hash: string) => {
       await activate(repositoryId);
       await app.log.showSearch(hash);
     }),
-    register('git-plus.showCommitFileDiff', async (repositoryId: string, hash: string, filePath: string) => {
+    register('k-git.showCommitFileDiff', async (repositoryId: string, hash: string, filePath: string) => {
       const repository = repos.get(repositoryId);
       if (repository) await app.diff.show(repository, hash, filePath, noNavigation);
     }),
-    register('git-plus.annotateRevision', async (repositoryId: string, hash: string, filePath: string) => {
+    register('k-git.annotateRevision', async (repositoryId: string, hash: string, filePath: string) => {
       const repository = repos.get(repositoryId);
       if (repository) await annotator.openRevision(repository, filePath, hash);
     }),

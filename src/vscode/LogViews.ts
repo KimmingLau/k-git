@@ -3,11 +3,11 @@ import { LogController } from '../controllers/LogController';
 import { getWebviewContent } from '../utils/webviewHelper';
 import { connectWebview } from './webviews';
 
-export const LOG_VIEW_ID = 'git-plus.logView';
+export const LOG_VIEW_ID = 'k-git.logView';
 /** 独立窗口里的 Git Log 标签页在 VSCode 里登记的类型名；package.json 的 activationEvents 里也有它 */
-export const LOG_PANEL_TYPE = 'gitPlusLog';
+export const LOG_PANEL_TYPE = 'kGitLog';
 /** package.json 用它决定要不要显示"在新窗口中打开"按钮 */
-const IN_WINDOW_CONTEXT = 'git-plus.logInWindow';
+const IN_WINDOW_CONTEXT = 'k-git.logInWindow';
 /** 等新标签页打开的最长时间 */
 const OPEN_TIMEOUT_MS = 5000;
 
@@ -80,7 +80,7 @@ export class LogViews implements vscode.WebviewViewProvider, vscode.WebviewPanel
   /** 让这个标签页显示日志，底部面板换成提示；标签页关掉后还原 */
   private usePanel(panel: vscode.WebviewPanel): void {
     this.panel = panel;
-    panel.iconPath = vscode.Uri.joinPath(this.extensionUri, 'media', 'git-plus.svg');
+    panel.iconPath = vscode.Uri.joinPath(this.extensionUri, 'media', 'k-git.svg');
     this.controller.setInWindow(true);
     const connection = connectWebview(panel.webview, this.extensionUri, 'log', this.controller, 'window');
     this.loadView();

@@ -152,11 +152,11 @@ export class Annotator implements vscode.Disposable {
     text.appendMarkdown(`\n\n\`${line.hash.slice(0, 7)}\` `);
     text.appendText(`${line.author}  ${new Date(line.timestamp * 1000).toLocaleString()}`);
     const links = [
-      `[${t('Show in Log')}](${commandLink('git-plus.showCommitInLog', target.repository.id, line.hash)})`,
-      `[${t('Show Changes')}](${commandLink('git-plus.showCommitFileDiff', target.repository.id, line.hash, target.path)})`,
+      `[${t('Show in Log')}](${commandLink('k-git.showCommitInLog', target.repository.id, line.hash)})`,
+      `[${t('Show Changes')}](${commandLink('k-git.showCommitFileDiff', target.repository.id, line.hash, target.path)})`,
     ];
     if (line.previous) {
-      links.push(`[${t('Annotate Previous Revision')}](${commandLink('git-plus.annotateRevision', target.repository.id, line.previous.hash, line.previous.path)})`);
+      links.push(`[${t('Annotate Previous Revision')}](${commandLink('k-git.annotateRevision', target.repository.id, line.previous.hash, line.previous.path)})`);
     }
     text.appendMarkdown(`\n\n${links.join(' · ')}`);
     return text;

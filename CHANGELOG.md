@@ -2,6 +2,14 @@
 
 **English** | [简体中文](#更新日志)
 
+## Unreleased
+
+**Changed**
+
+- Command IDs now start with `k-git.` instead of `git-plus.`. If you changed any K-Git keyboard shortcuts, please set them again. The default shortcuts still work.
+- The K-Git icon and panels return to their default places. In Cursor, right-click the icon and choose "Keep 'K-Git'" again.
+- If you moved the built-in Source Control to the bottom panel, it returns to the side bar. K-Git asks once more whether to move it.
+
 ## 0.2.5 (2026-12-29)
 
 **Changed**
@@ -59,6 +67,14 @@
 # 更新日志
 
 [English](#changelog) | **简体中文**
+
+## 未发布
+
+**变更**
+
+- 命令 ID 改为以 `k-git.` 开头，以前是 `git-plus.`。如果改过 K-Git 的快捷键，需要重新设置。默认快捷键不受影响。
+- K-Git 的图标和面板会回到默认位置。在 Cursor 里需要重新右键图标，选择“Keep 'K-Git'”。
+- 之前移到底部面板的源代码管理会回到侧边栏，K-Git 会再问一次要不要移动。
 
 ## 0.2.5（2026-12-29）
 

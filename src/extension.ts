@@ -45,17 +45,17 @@ export async function activate(context: vscode.ExtensionContext) {
   }
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('git-plus.showLog', (branch?: string) => app.log.showBranch(branch)),
-    vscode.commands.registerCommand('git-plus.openLogWindow', () => logViews.openWindow()),
-    vscode.commands.registerCommand('git-plus.openCommit', () => host.revealView('sidebar')),
-    vscode.commands.registerCommand('git-plus.openMerge', (filePath?: string) => {
+    vscode.commands.registerCommand('k-git.showLog', (branch?: string) => app.log.showBranch(branch)),
+    vscode.commands.registerCommand('k-git.openLogWindow', () => logViews.openWindow()),
+    vscode.commands.registerCommand('k-git.openCommit', () => host.revealView('sidebar')),
+    vscode.commands.registerCommand('k-git.openMerge', (filePath?: string) => {
       if (repos.active) return app.merge.show(repos.active, filePath);
     }),
-    vscode.commands.registerCommand('git-plus.refreshBranches', () => app.refreshAll()),
-    vscode.commands.registerCommand('git-plus.fetchAll', () => app.sidebar.receive({ type: 'repoAction', action: 'fetch' })),
-    vscode.commands.registerCommand('git-plus.updateProject', () => app.sidebar.receive({ type: 'repoAction', action: 'update' })),
-    vscode.commands.registerCommand('git-plus.push', () => app.sidebar.receive({ type: 'repoAction', action: 'push' })),
-    vscode.commands.registerCommand('git-plus.switchBranch', () => switchBranch(app, repos)),
+    vscode.commands.registerCommand('k-git.refreshBranches', () => app.refreshAll()),
+    vscode.commands.registerCommand('k-git.fetchAll', () => app.sidebar.receive({ type: 'repoAction', action: 'fetch' })),
+    vscode.commands.registerCommand('k-git.updateProject', () => app.sidebar.receive({ type: 'repoAction', action: 'update' })),
+    vscode.commands.registerCommand('k-git.push', () => app.sidebar.receive({ type: 'repoAction', action: 'push' })),
+    vscode.commands.registerCommand('k-git.switchBranch', () => switchBranch(app, repos)),
     vscode.workspace.onDidSaveTextDocument(document => app.diff.onFileSaved(document.uri.fsPath)),
     vscode.workspace.onDidOpenTextDocument(document => offerMergeEditor(document, repos)),
     vscode.workspace.onDidChangeConfiguration(event => {
@@ -79,7 +79,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
   // 状态栏上显示当前分支，点击可以切换
   const branchItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
-  branchItem.command = 'git-plus.switchBranch';
+  branchItem.command = 'k-git.switchBranch';
   const updateBranchItem = debounce(() => void showCurrentBranch(branchItem, repos), 300);
   context.subscriptions.push(branchItem);
   for (const repository of repos.all) {
@@ -146,7 +146,7 @@ async function offerMergeEditor(document: vscode.TextDocument, repos: Repository
   const openLabel = t('Open Merge Editor');
   const action = await vscode.window.showInformationMessage(`K-Git: ${t('{0} has unresolved conflicts', relativePath)}`, openLabel);
   if (action === openLabel) {
-    await vscode.commands.executeCommand('git-plus.openMerge', relativePath);
+    await vscode.commands.executeCommand('k-git.openMerge', relativePath);
   }
 }
 
