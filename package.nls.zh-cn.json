@@ -23,6 +23,7 @@
   "command.compareWithBranch": "与分支或 Tag 比较…",
   "command.rollbackFile": "回滚…",
   "config.autoFetchInterval": "每隔多少分钟在后台获取一次所有远程的更新。0 表示关闭。重新加载窗口后生效。",
+  "config.repositoryScanDepth": "在每个工作区文件夹下面最多往下找几层目录里的 git 仓库。0 表示只看工作区文件夹本身。重新加载窗口后生效。",
   "config.dateFormat": "Git Log 里提交时间的显示方式：absolute 显示具体日期，relative 显示\"3 天前\"这种",
   "config.commitMessage.subjectLimit": "提交说明第一行超过这个长度时，提交前提醒。0 表示不检查。",
   "config.commitMessage.blankLineAfterSubject": "提交说明第一行后面没有空一行时，提交前提醒"

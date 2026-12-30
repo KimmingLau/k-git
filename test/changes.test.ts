@@ -33,6 +33,11 @@ describe('getChanges', () => {
     const { git } = useScenario('conflict');
     expect((await changes.getChanges(git)).map(change => change.kind)).toEqual(['conflict', 'conflict']);
   });
+
+  it('仓库里套着的仓库不算改动，否则一勾选就会把它当成链接提交进去', async () => {
+    const { git } = useScenario('nested');
+    expect(await changes.getChanges(git)).toEqual([{ path: 'group/plain.txt', oldPath: undefined, kind: 'untracked' }]);
+  });
 });
 
 describe('commitChanges', () => {

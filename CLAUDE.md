@@ -49,7 +49,7 @@ Three layers. Only the outermost one imports `vscode`.
 
 ### Git layer — `src/git/` (no vscode dependency)
 - **`GitRunner.ts`** — spawns `git` in a repo directory. `run`/`runBuffer`/`tryRun`; `write()` queues mutating commands so they never run concurrently.
-- **`RepositoryManager.ts`** — discovers repositories (workspace folders, their direct subfolders, submodules) and tracks the active one. A `Repository` is `{ id, root, gitDir, name, git }`.
+- **`RepositoryManager.ts`** — discovers repositories (workspace folders, folders with a `.git` up to `repositoryScanDepth` levels below them, submodules) and tracks the active one. A repository nested in another one is a repository of its own; the outer one's change list leaves its folder out (`changes.toChanges`). A `Repository` is `{ id, root, gitDir, name, git }`.
 - **Domain modules** — plain functions taking a `GitRunner`: `status.ts`, `changes.ts` (local changes vs HEAD, rollback, ignore), `commit.ts`, `operation.ts` (merge/rebase/cherry-pick/revert in progress), `log.ts`, `branches.ts` (branches and tags), `remote.ts`, `stash.ts`, `diffContent.ts`, `merge.ts`.
 - **Commit model** — checkboxes only mark files; the index is ignored. `commit.commitChanges` builds a temporary index (`GIT_INDEX_FILE`) from HEAD plus the checked files, commits with it (hooks run), then syncs the real index for the committed paths. While a merge is in progress `commitAll` is used instead. Parsers use NUL/control-character separated output (`-z`), never line-based porcelain.
 - **`GraphLayout.ts`** — lane assignment for the commit graph.
@@ -132,7 +132,7 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 ### Multiple repositories and settings
 - Every controller works on `repos.active`. Sidebar and log send `loadRepositories`; when there is more than one, `shared/RepositorySwitcher.tsx` shows a switch button, and `selectRepository` (handled in the `Controller` base class) changes the active repository and refreshes everything. File commands switch to the repository that contains the file.
 - Throw `Cancelled` (from `Controller.ts`) when the user declines a confirmation and the webview must know the request did not happen (the commit box keeps its text); it is reported as a failed request without an error popup.
-- Settings (`package.json` → `host.setting`; keys are prefixed `K-Git.` because the settings page shows the prefix as the category name): `uiStyle`, `maxLogEntries`, `showAllBranches`, `dateFormat`, `updateMethod`, `protectedBranches`, `autoFetchInterval`, `commitMessage.subjectLimit`, `commitMessage.blankLineAfterSubject`.
+- Settings (`package.json` → `host.setting`; keys are prefixed `K-Git.` because the settings page shows the prefix as the category name): `uiStyle`, `maxLogEntries`, `showAllBranches`, `dateFormat`, `updateMethod`, `protectedBranches`, `autoFetchInterval`, `repositoryScanDepth`, `commitMessage.subjectLimit`, `commitMessage.blankLineAfterSubject`.
 
 ### i18n
 - Source strings are English: `t('Merged {0}', name)` from `src/i18n.ts` (webview: `shared/i18n.ts`). Chinese lives in `src/i18n.zh-cn.ts`, keyed by the English text.
@@ -146,7 +146,7 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - `request(msg)` in the webview resolves/rejects when the controller finishes handling that message.
 
 ### Tests
-- `scripts/fixtures/build.ts` — builds fixture repos per scenario (linear, branchy, dirty, conflict, mergeMixed, mergeLong, deleteConflict, encodingConflict, crlf, renames, stash, detached, rebaseInProgress, submodule, playground…).
+- `scripts/fixtures/build.ts` — builds fixture repos per scenario (linear, branchy, dirty, conflict, mergeMixed, mergeLong, deleteConflict, encodingConflict, crlf, renames, stash, detached, rebaseInProgress, submodule, nested, playground…).
 - `test/git.test.ts`, `test/changes.test.ts` — git layer against real fixture repos. `test/controllers.test.ts` — controllers with a fake `Host`. `webview-ui/src/**/*.test.ts` — pure webview logic (e.g. `diff/chunks.test.ts`, `merge/merge3.test.ts`).
 - Fix a defect by first adding a failing test.
 

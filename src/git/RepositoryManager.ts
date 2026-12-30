@@ -15,18 +15,26 @@ export interface Repository {
   git: GitRunner;
 }
 
+/** 找仓库时默认从工作区文件夹往下找几层目录 */
+export const DEFAULT_SCAN_DEPTH = 3;
+
 /** 负责找出工作区里的所有 git 仓库，并记住当前操作的是哪一个 */
 export class RepositoryManager {
   private repositories = new Map<string, Repository>();
   private activeId?: string;
 
   /**
-   * 在给定的文件夹里找仓库：文件夹自己所在的仓库、它的直接子目录里的仓库、以及这些仓库的子模块。
+   * 在给定的文件夹里找仓库：文件夹自己所在的仓库、它下面最多 scanDepth 层目录里的仓库、以及这些仓库的子模块。
    * 会替换掉之前找到的结果。
    */
-  async discover(folders: string[]): Promise<void> {
+  async discover(folders: string[], scanDepth = DEFAULT_SCAN_DEPTH): Promise<void> {
     const found = new Map<string, Repository>();
-    const candidates = folders.flatMap(folder => [folder, ...listSubdirectories(folder)]);
+    const candidates = new Set<string>();
+    for (const folder of folders) {
+      // 文件夹自己可能只是某个仓库的子目录，没有 .git，所以总是要问一次 git
+      candidates.add(folder);
+      for (const gitFolder of await findGitFolders(folder, scanDepth)) candidates.add(gitFolder);
+    }
     for (const candidate of candidates) {
       const repository = await openRepository(candidate);
       if (!repository || found.has(repository.id)) continue;
@@ -87,15 +95,22 @@ async function openRepository(directory: string): Promise<Repository | undefined
   return { id: toSlash(root), root, gitDir: path.normalize(gitDir), name: path.basename(root), git: new GitRunner(root) };
 }
 
-/** 列出目录下的直接子目录（跳过隐藏目录和 node_modules） */
-function listSubdirectories(directory: string): string[] {
-  try {
-    return fs.readdirSync(directory, { withFileTypes: true })
-      .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules')
-      .map(entry => path.join(directory, entry.name));
-  } catch {
-    return [];
+/**
+ * 找出目录自己和它下面带 .git 的目录，最多往下找 depth 层（跳过隐藏目录和 node_modules）。
+ * 按名字排序，这样每次找到的仓库顺序都一样。
+ */
+async function findGitFolders(directory: string, depth: number): Promise<string[]> {
+  const entries = await fs.promises.readdir(directory, { withFileTypes: true }).catch(() => []);
+  const found = entries.some(entry => entry.name === '.git') ? [directory] : [];
+  if (depth <= 0) return found;
+  const subdirectories = entries
+    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules')
+    .map(entry => entry.name)
+    .sort();
+  for (const name of subdirectories) {
+    found.push(...await findGitFolders(path.join(directory, name), depth - 1));
   }
+  return found;
 }
 
 /** 读取仓库里登记的子模块路径 */

@@ -261,6 +261,12 @@
           "minimum": 0,
           "description": "%config.autoFetchInterval%"
         },
+        "K-Git.repositoryScanDepth": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "description": "%config.repositoryScanDepth%"
+        },
         "K-Git.dateFormat": {
           "type": "string",
           "enum": ["absolute", "relative"],

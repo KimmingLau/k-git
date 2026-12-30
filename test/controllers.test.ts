@@ -1,6 +1,7 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it, vi } from 'vitest';
-import { ScenarioName } from '../scripts/fixtures/build';
+import { makeTempDir, ScenarioName } from '../scripts/fixtures/build';
 import { App } from '../src/controllers/App';
 import { Host, InputOptions, PickItem, ViewName } from '../src/controllers/host';
 import { GitRunner } from '../src/git/GitRunner';
@@ -89,9 +90,30 @@ describe('RepositoryManager', () => {
   });
 
   it('不是仓库的目录返回空', async () => {
+    const emptyFolder = makeTempDir();
+    try {
+      const repos = new RepositoryManager();
+      await repos.discover([emptyFolder]);
+      expect(repos.active).toBeUndefined();
+    } finally {
+      fs.rmSync(emptyFolder, { recursive: true, force: true });
+    }
+  });
+
+  it('仓库里套着的仓库也能找到，隔着一层普通目录也行', async () => {
+    const { repo } = useScenario('nested');
     const repos = new RepositoryManager();
-    await repos.discover([path.parse(process.cwd()).root]);
-    expect(repos.active).toBeUndefined();
+    await repos.discover([repo.root]);
+    expect(repos.all.map(item => item.name)).toEqual(['repo', 'deep', 'inner']);
+    expect(repos.active?.root).toBe(path.normalize(repo.root));
+    const deep = repos.all[1];
+    expect(repos.findByFile(path.join(repo.root, 'group', 'deep', 'file.txt'))).toBe(deep);
+    expect(repos.findByFile(path.join(repo.root, 'group', 'plain.txt'))).toBe(repos.all[0]);
+
+    // 只往下找一层时，第二层的仓库找不到
+    const shallow = new RepositoryManager();
+    await shallow.discover([repo.root], 1);
+    expect(shallow.all.map(item => item.name)).toEqual(['repo', 'inner']);
   });
 });
 

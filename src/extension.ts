@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { App } from './controllers/App';
 import { getBranches } from './git/branches';
 import { fetchAll } from './git/remote';
-import { Repository, RepositoryManager, toRepoPath } from './git/RepositoryManager';
+import { DEFAULT_SCAN_DEPTH, Repository, RepositoryManager, toRepoPath } from './git/RepositoryManager';
 import { getConflictedFiles } from './git/status';
 import { setLocale, t } from './i18n';
 import { Annotator } from './vscode/annotate';
@@ -20,7 +20,9 @@ export async function activate(context: vscode.ExtensionContext) {
   setLocale(vscode.env.language);
 
   const repos = new RepositoryManager();
-  await repos.discover((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
+  const scanDepth = vscode.workspace.getConfiguration(SETTINGS_SECTION).get('repositoryScanDepth', DEFAULT_SCAN_DEPTH);
+  await repos.discover((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath), scanDepth);
+  console.log(`K-Git: found ${repos.all.length} repositories (searched ${scanDepth} folder levels deep)`);
   if (!repos.active) {
     vscode.window.showWarningMessage(`K-Git: ${t('No git repository found in the workspace')}`);
     return;

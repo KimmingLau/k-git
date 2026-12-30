@@ -413,6 +413,18 @@ export const scenarios = {
     return repo;
   },
 
+  /** 仓库里套着别的仓库：inner 在第一层，group/deep 在第二层；group 里还有一个没提交的普通文件 */
+  nested(root: string): FixtureRepo {
+    const repo = scenarios.linear(root);
+    for (const folder of ['inner', 'group/deep']) {
+      const child = initRepo(path.join(root, folder));
+      child.write('file.txt', `${folder}\n`);
+      child.commit(`${folder} init`);
+    }
+    repo.write('group/plain.txt', 'plain\n');
+    return repo;
+  },
+
   /** 截图用：书店项目，当前分支有几个没推送的提交，工作区里还有几处改动 */
   showcase(root: string): FixtureRepo {
     const { repo, commit } = showcaseHistory(root);

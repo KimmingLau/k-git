@@ -10,6 +10,11 @@
 - The K-Git icon and panels return to their default places. In Cursor, right-click the icon and choose "Keep 'K-Git'" again.
 - If you moved the built-in Source Control to the bottom panel, it returns to the side bar. K-Git asks once more whether to move it.
 
+**Fixed**
+
+- Repositories more than one folder below the workspace folder are now found. K-Git searches 3 folder levels deep; change this with the new `K-Git.repositoryScanDepth` setting.
+- A repository inside another repository is no longer listed as an unversioned file of the outer repository, where committing it by mistake was easy.
+
 ## 0.2.5 (2026-12-29)
 
 **Changed**
@@ -75,6 +80,11 @@
 - 命令 ID 改为以 `k-git.` 开头，以前是 `git-plus.`。如果改过 K-Git 的快捷键，需要重新设置。默认快捷键不受影响。
 - K-Git 的图标和面板会回到默认位置。在 Cursor 里需要重新右键图标，选择“Keep 'K-Git'”。
 - 之前移到底部面板的源代码管理会回到侧边栏，K-Git 会再问一次要不要移动。
+
+**修复**
+
+- 离工作区文件夹不止一层的仓库现在也能找到。默认往下找 3 层目录，可以用新增的设置 `K-Git.repositoryScanDepth` 调整。
+- 套在另一个仓库里的仓库，不再作为未跟踪文件出现在外层仓库的改动列表里；以前很容易把它误提交进去。
 
 ## 0.2.5（2026-12-29）
 

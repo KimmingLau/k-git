@@ -17,6 +17,8 @@ export function toChanges(files: StatusFile[]): Change[] {
   for (const file of files) {
     // 暂存了新增、工作区又删掉了：和最近一次提交相比没有变化
     if (file.index === 'A' && file.working === 'D') continue;
+    // 未跟踪的目录（路径以 / 结尾）是套在里面的另一个仓库，不是这个仓库的改动
+    if (file.index === '?' && file.path.endsWith('/')) continue;
     changes.push({ path: file.path, oldPath: file.oldPath, kind: toKind(file) });
   }
   return changes;
