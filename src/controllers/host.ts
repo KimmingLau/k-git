@@ -22,8 +22,8 @@ export interface InputOptions {
 export interface Host {
   info(message: string): void;
   error(message: string): void;
-  /** 弹确认框，用户点了确认按钮返回 true */
-  confirm(message: string, confirmLabel: string): Promise<boolean>;
+  /** 弹确认框，用户点了确认按钮返回 true。detail 是标题下面的补充说明 */
+  confirm(message: string, confirmLabel: string, detail?: string): Promise<boolean>;
   /** 让用户输入一行文字，取消返回 undefined */
   input(options: InputOptions): Promise<string | undefined>;
   /** 让用户从列表里选一项，取消返回 undefined */
@@ -32,6 +32,8 @@ export interface Host {
   withProgress<T>(title: string, task: () => Promise<T>): Promise<T>;
   /** 在编辑器里打开文件，可定位到某一行（从 1 开始） */
   openFile(absolutePath: string, line?: number): Promise<void>;
+  /** 在新窗口打开一个目录 */
+  openFolder(folderPath: string): Promise<void>;
   /** 读取插件设置项 */
   setting<T>(key: string, fallback: T): T;
   /** 读取按工作区长期保存的小数据（例如收藏的分支） */

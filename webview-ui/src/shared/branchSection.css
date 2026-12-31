@@ -2,5 +2,6 @@
 .branch-section { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .branch-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 6px; }
 .kg-row .codicon.is-current { color: var(--kg-accent); }
+.branch-worktree { display: flex; color: var(--kg-muted); }
 .branch-search { padding: 0 var(--kg-panel-pad) 6px; flex-shrink: 0; }
 .branch-search .kg-input { border-radius: var(--kg-button-radius); }

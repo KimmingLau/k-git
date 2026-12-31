@@ -59,7 +59,7 @@ Three layers. Only the outermost one imports `vscode`.
 - **`host.ts`** — the `Host` interface: everything a controller needs from the environment (info/error, confirm, input, pick, progress, open file, settings, reveal/close view).
 - **`Controller.ts`** — base class. `connect(sink)` / `receive(message)` / `refresh()`. Errors are reported through `Host.error` and an `operationResult`; messages carrying `requestId` get a `requestDone` reply.
 - **`SidebarController`**, **`LogController`**, **`DiffController`**, **`MergeController`** — one per webview. **`App.ts`** wires them together.
-- **`RefActions.ts`** — branch / tag / stash / remote operations (`app.refs`): asks the user through `Host`, runs git, reports the result. Used by the sidebar's `branchAction` / `tagAction` / `stashAction` / `repoAction` messages, the status-bar branch switcher and "Commit and Push". Push always goes through `remote.planPush` so the user sees target and commit count first; force push uses `--force-with-lease` and is never offered for `protectedBranches`.
+- **`RefActions.ts`** — branch / tag / stash / remote operations (`app.refs`): asks the user through `Host`, runs git, reports the result. Used by the sidebar's `branchAction` / `tagAction` / `stashAction` / `repoAction` messages, the status-bar branch switcher and "Commit and Push". A branch in use by another worktree (`BranchInfo.worktreePath`) cannot be checked out here: `blockedByWorktree` says so and offers to open that folder (`host.openFolder`). Push always goes through `remote.planPush` so the user sees target and commit count first; force push uses `--force-with-lease` and is never offered for `protectedBranches`.
 - Confirmation and input dialogs are always shown by the host (`host.confirm` / `host.input`). Never use `confirm()` / `prompt()` in a webview: VSCode blocks them.
 
 ### VSCode glue — `src/extension.ts`, `src/vscode/`
@@ -146,7 +146,7 @@ State is managed with **Zustand**. Large commit lists use **@tanstack/react-virt
 - `request(msg)` in the webview resolves/rejects when the controller finishes handling that message.
 
 ### Tests
-- `scripts/fixtures/build.ts` — builds fixture repos per scenario (linear, branchy, dirty, conflict, mergeMixed, mergeLong, deleteConflict, encodingConflict, crlf, renames, stash, detached, rebaseInProgress, submodule, nested, playground…).
+- `scripts/fixtures/build.ts` — builds fixture repos per scenario (linear, branchy, worktree, dirty, conflict, mergeMixed, mergeLong, deleteConflict, encodingConflict, crlf, renames, stash, detached, rebaseInProgress, submodule, nested, playground…).
 - `test/git.test.ts`, `test/changes.test.ts` — git layer against real fixture repos. `test/controllers.test.ts` — controllers with a fake `Host`. `webview-ui/src/**/*.test.ts` — pure webview logic (e.g. `diff/chunks.test.ts`, `merge/merge3.test.ts`).
 - Fix a defect by first adding a failing test.
 

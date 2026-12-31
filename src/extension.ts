@@ -171,7 +171,7 @@ async function switchBranch(app: App, repos: RepositoryManager): Promise<void> {
   const picked = await vscode.window.showQuickPick(
     all.filter(branch => !branch.isHead).map(branch => ({
       label: `${branch.isRemote ? '$(cloud)' : '$(git-branch)'} ${branch.name}`,
-      description: branch.lastCommitSubject,
+      description: branch.worktreePath ? `worktree: ${branch.worktreePath}` : branch.lastCommitSubject,
       branch,
     })),
     { title: t('K-Git: Switch Branch'), matchOnDescription: true },

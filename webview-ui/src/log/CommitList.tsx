@@ -85,7 +85,7 @@ export default function CommitList() {
       { label: t('Copy Patch to Clipboard'), icon: 'file-code', onSelect: () => postMessage({ type: 'copyPatch', hash }) },
       'separator',
       ...localBranches.map((ref): MenuEntry => ({
-        label: t('Checkout "{0}"', ref.name), icon: 'git-branch', onSelect: () => postMessage({ type: 'checkout', ref: ref.name }),
+        label: t('Checkout "{0}"', ref.name), icon: 'git-branch', onSelect: () => postMessage({ type: 'branchAction', action: 'checkout', name: ref.name, remote: false }),
       })),
       { label: t('Checkout Revision'), icon: 'target', disabled: commit.isHead, onSelect: () => postMessage({ type: 'checkout', ref: hash }) },
       { label: t('Compare with Local'), icon: 'git-compare', onSelect: () => postMessage({ type: 'compareWithLocal', hash }) },

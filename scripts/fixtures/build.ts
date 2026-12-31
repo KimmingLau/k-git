@@ -207,6 +207,15 @@ export const scenarios = {
     return repo;
   },
 
+  /** feature/login 分支被另一个 worktree（目录 <root>-worktree）占用 */
+  worktree(root: string): FixtureRepo {
+    const repo = scenarios.branchy(root);
+    const worktreeRoot = `${root}-worktree`;
+    fs.rmSync(worktreeRoot, { recursive: true, force: true });
+    repo.git('worktree', 'add', worktreeRoot, 'feature/login');
+    return repo;
+  },
+
   /** 手工试用的仓库：有分支、合并、远程，工作区里还有各种没提交的改动 */
   playground(root: string): FixtureRepo {
     const repo = scenarios.branchy(root);

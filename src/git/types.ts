@@ -77,6 +77,8 @@ export interface BranchInfo {
   lastCommitHash: string;
   lastCommitSubject: string;
   lastCommitDate: string;
+  /** 分支被别的 worktree 占用时，那个 worktree 的目录。git 不允许在这里再切换到这个分支 */
+  worktreePath?: string;
 }
 
 export interface TagInfo {

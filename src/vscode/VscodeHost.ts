@@ -33,8 +33,8 @@ export class VscodeHost implements Host {
     void vscode.window.showErrorMessage(`K-Git: ${message}`);
   }
 
-  async confirm(message: string, confirmLabel: string): Promise<boolean> {
-    return await vscode.window.showWarningMessage(message, { modal: true }, confirmLabel) === confirmLabel;
+  async confirm(message: string, confirmLabel: string, detail?: string): Promise<boolean> {
+    return await vscode.window.showWarningMessage(message, { modal: true, detail }, confirmLabel) === confirmLabel;
   }
 
   async input(options: InputOptions): Promise<string | undefined> {
@@ -69,6 +69,10 @@ export class VscodeHost implements Host {
       selection: line ? new vscode.Range(position, position) : undefined,
       preserveFocus: false,
     });
+  }
+
+  async openFolder(folderPath: string): Promise<void> {
+    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(folderPath), { forceNewWindow: true });
   }
 
   setting<T>(key: string, fallback: T): T {

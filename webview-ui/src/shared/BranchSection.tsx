@@ -183,6 +183,9 @@ export default function BranchSection({ branches, tags, stashes, favorites, logB
             <Icon name={branch.isHead ? 'star-full' : branch.isRemote ? 'cloud' : 'git-branch'} className={branch.isHead ? 'is-current' : ''} />
             <span className={`kg-label${branch.isHead ? ' is-strong' : ''}`}>{row.label}</span>
             <span className="kg-end">
+              {branch.worktreePath && (
+                <span className="branch-worktree" title={t('In use by a worktree: {0}', branch.worktreePath)}><Icon name="worktree" /></span>
+              )}
               {branch.ahead > 0 && <span className="kg-count-up" title={t('{0} commits to push', branch.ahead)}>↑{branch.ahead}</span>}
               {branch.behind > 0 && <span className="kg-count-down" title={t('{0} commits to pull', branch.behind)}>↓{branch.behind}</span>}
             </span>

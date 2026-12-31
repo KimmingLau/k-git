@@ -168,6 +168,7 @@
     };
     if (event.kind === 'confirm') {
       add('h3', event.message);
+      if (event.detail) add('p', event.detail);
       const row = buttons();
       button(row, '取消', 'cancel', () => answer(event.dialogId, false));
       button(row, event.confirmLabel, 'primary', () => answer(event.dialogId, true));

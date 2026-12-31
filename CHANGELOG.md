@@ -9,6 +9,11 @@
 - Command IDs now start with `k-git.` instead of `git-plus.`. If you changed any K-Git keyboard shortcuts, please set them again. The default shortcuts still work.
 - The K-Git icon and panels return to their default places. In Cursor, right-click the icon and choose "Keep 'K-Git'" again.
 - If you moved the built-in Source Control to the bottom panel, it returns to the side bar. K-Git asks once more whether to move it.
+- Git Log: checking out a branch from the right-click menu now offers to keep or discard local changes that would be overwritten, like the branch list does.
+
+**Added**
+
+- Branch list: branches in use by another worktree are marked. When you check out such a branch, K-Git shows the worktree's folder and offers to open it in a new window.
 
 **Fixed**
 
@@ -80,6 +85,11 @@
 - 命令 ID 改为以 `k-git.` 开头，以前是 `git-plus.`。如果改过 K-Git 的快捷键，需要重新设置。默认快捷键不受影响。
 - K-Git 的图标和面板会回到默认位置。在 Cursor 里需要重新右键图标，选择“Keep 'K-Git'”。
 - 之前移到底部面板的源代码管理会回到侧边栏，K-Git 会再问一次要不要移动。
+- Git Log：用右键菜单切换分支时，如果本地改动会被覆盖，现在也可以选择带着改动切换或丢弃改动，和分支区一致。
+
+**新增**
+
+- 分支区：被其他 worktree 占用的分支会带标记。切换到这种分支时，会显示那个 worktree 的目录，并可以在新窗口打开它。
 
 **修复**
 

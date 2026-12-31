@@ -8,7 +8,7 @@ const REMOTE_PREFIX = 'refs/remotes/';
 export async function getBranches(git: GitRunner): Promise<BranchInfo[]> {
   const fields = [
     '%(refname)', '%(HEAD)', '%(upstream:short)', '%(upstream:track,nobracket)',
-    '%(objectname:short)', '%(contents:subject)', '%(creatordate:relative)',
+    '%(objectname:short)', '%(contents:subject)', '%(creatordate:relative)', '%(worktreepath)',
   ];
   const output = await git.run(['for-each-ref', `--format=${fields.join('%00')}`, LOCAL_PREFIX, REMOTE_PREFIX]);
   return parseBranches(output);
@@ -19,7 +19,7 @@ export function parseBranches(output: string): BranchInfo[] {
   const branches: BranchInfo[] = [];
   for (const line of output.split('\n')) {
     if (!line) continue;
-    const [refName, head, upstream, track, shortHash, subject, dateRelative] = line.split('\0');
+    const [refName, head, upstream, track, shortHash, subject, dateRelative, worktreePath] = line.split('\0');
     // 用引用的完整前缀判断是不是远程分支，本地分支名里带 "/" 也不会误判
     const isRemote = refName.startsWith(REMOTE_PREFIX);
     const name = refName.slice((isRemote ? REMOTE_PREFIX : LOCAL_PREFIX).length);
@@ -35,6 +35,8 @@ export function parseBranches(output: string): BranchInfo[] {
       lastCommitHash: shortHash,
       lastCommitSubject: subject,
       lastCommitDate: dateRelative,
+      // 当前分支的 worktree 就是正在用的这个目录，不算被占用
+      worktreePath: head === '*' ? undefined : worktreePath || undefined,
     });
   }
   return branches;
@@ -95,12 +97,17 @@ export function forceCheckout(git: GitRunner, ref: string): Promise<string> {
   return git.write(() => git.run(['checkout', '-f', ref, '--']));
 }
 
+/** 远程分支对应的本地分支名，例如 origin/feature/x → feature/x */
+export function toLocalName(remoteBranch: string): string {
+  return remoteBranch.slice(remoteBranch.indexOf('/') + 1);
+}
+
 /**
  * 检出一个远程分支（例如 origin/feature/x）：
  * 本地已有同名分支就直接切过去，否则新建一个跟踪它的本地分支。
  */
 export async function checkoutRemoteBranch(git: GitRunner, remoteBranch: string, existingLocal: string[]): Promise<string> {
-  const localName = remoteBranch.slice(remoteBranch.indexOf('/') + 1);
+  const localName = toLocalName(remoteBranch);
   if (existingLocal.includes(localName)) {
     await checkout(git, localName);
   } else {

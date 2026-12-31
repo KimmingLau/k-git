@@ -212,6 +212,16 @@ describe('branches', () => {
     expect(all.find(branch => branch.name === 'main')).toMatchObject({ isHead: true, upstream: 'origin/main', ahead: 1, behind: 0 });
   });
 
+  it('被别的 worktree 占用的分支带上那个 worktree 的目录，当前分支和没被占用的分支不带', async () => {
+    const { repo, git } = sharedScenario('worktree');
+    const all = await branches.getBranches(git);
+    const worktreePath = (name: string) => all.find(branch => branch.name === name)?.worktreePath;
+    expect(worktreePath('feature/login')).toBe(`${repo.root}-worktree`.replace(/\\/g, '/'));
+    expect(worktreePath('main')).toBeUndefined();
+    expect(worktreePath('develop')).toBeUndefined();
+    expect(worktreePath('origin/feature/login')).toBeUndefined();
+  });
+
   it('取当前分支和跟踪关系', async () => {
     const { git } = sharedScenario('branchy');
     expect(await branches.getCurrentBranch(git)).toBe('main');

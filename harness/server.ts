@@ -52,8 +52,8 @@ class HarnessHost implements Host {
     broadcast('shell', { kind: 'toast', level: 'error', message });
   }
 
-  async confirm(message: string, confirmLabel: string): Promise<boolean> {
-    return await this.ask({ kind: 'confirm', message, confirmLabel }) === true;
+  async confirm(message: string, confirmLabel: string, detail?: string): Promise<boolean> {
+    return await this.ask({ kind: 'confirm', message, confirmLabel, detail }) === true;
   }
 
   async input(options: InputOptions): Promise<string | undefined> {
@@ -75,6 +75,10 @@ class HarnessHost implements Host {
 
   async openFile(absolutePath: string, line?: number): Promise<void> {
     broadcast('shell', { kind: 'toast', level: 'info', message: `打开文件 ${absolutePath}${line ? `:${line}` : ''}` });
+  }
+
+  async openFolder(folderPath: string): Promise<void> {
+    broadcast('shell', { kind: 'toast', level: 'info', message: `在新窗口打开目录 ${folderPath}` });
   }
 
   setting<T>(key: string, fallback: T): T {

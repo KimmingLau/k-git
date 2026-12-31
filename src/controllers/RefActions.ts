@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import * as branches from '../git/branches';
 import { COMPARE_PREFIX } from '../git/diffContent';
@@ -80,6 +81,7 @@ export class RefActions {
         return;
       case 'checkoutAndRebase':
         if (!current) return;
+        if (await this.blockedByWorktree(await branches.getBranches(git), name, t('Cannot check out and rebase {0}: the branch is in use by a worktree', name))) return;
         if (!await host.confirm(t('Check out "{0}" and rebase it onto "{1}"?', name, current), t('Rebase'))) return;
         await branches.rebase(git, current, name);
         host.info(t('Rebased {0} onto {1}', name, current));
@@ -244,12 +246,15 @@ export class RefActions {
   private async checkout(repository: Repository, name: string, isRemote: boolean): Promise<void> {
     const { git } = repository;
     const { host } = this.app;
+    const branchList = await branches.getBranches(git);
+    const localName = isRemote ? branches.toLocalName(name) : name;
+    if (await this.blockedByWorktree(branchList, localName, t('Cannot check out {0}: the branch is in use by a worktree', localName))) return;
     const run = async (): Promise<string> => {
       if (!isRemote) {
         await branches.checkout(git, name);
         return name;
       }
-      const locals = (await branches.getBranches(git)).filter(branch => !branch.isRemote).map(branch => branch.name);
+      const locals = branchList.filter(branch => !branch.isRemote).map(branch => branch.name);
       return branches.checkoutRemoteBranch(git, name, locals);
     };
     try {
@@ -282,6 +287,22 @@ export class RefActions {
         }
       }
     }
+  }
+
+  /**
+   * 一个分支同时只能在一个 worktree 里检出。被别的 worktree 占用时说明原因，并让用户选择打开那个 worktree。
+   * reason 是给用户看的原因。返回 true 表示被占用，不要再往下做。
+   */
+  private async blockedByWorktree(branchList: BranchInfo[], localName: string, reason: string): Promise<boolean> {
+    const { host } = this.app;
+    const folder = branchList.find(branch => !branch.isRemote && branch.name === localName)?.worktreePath;
+    if (!folder) return false;
+    if (!fs.existsSync(folder)) {
+      host.error(t('{0}, but its folder {1} no longer exists. Run "git worktree prune", then try again.', reason, folder));
+    } else if (await host.confirm(reason, t('Open Worktree in New Window'), t('Worktree folder: {0}', folder))) {
+      await host.openFolder(folder);
+    }
+    return true;
   }
 
   /** 删除分支。本地分支有没合并的提交时再确认一次才强制删除 */

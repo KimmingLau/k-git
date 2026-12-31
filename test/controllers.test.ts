@@ -25,7 +25,12 @@ class FakeHost implements Host {
   confirmCount = 0;
   pickTitles: string[] = [];
   pickItems: string[][] = [];
-  async confirm() { this.confirmCount++; return this.confirmAnswer; }
+  confirmMessages: string[] = [];
+  async confirm(message: string, _confirmLabel: string, detail?: string) {
+    this.confirmCount++;
+    this.confirmMessages.push(detail ? `${message}\n${detail}` : message);
+    return this.confirmAnswer;
+  }
   async input(_options: InputOptions) { return this.inputAnswer; }
   async pick<T extends string>(title: string, items: PickItem<T>[]) {
     this.pickTitles.push(title);
@@ -34,6 +39,8 @@ class FakeHost implements Host {
   }
   withProgress<T>(_title: string, task: () => Promise<T>) { return task(); }
   async openFile(filePath: string, line?: number) { this.opened.push({ path: filePath, line }); }
+  openedFolders: string[] = [];
+  async openFolder(folderPath: string) { this.openedFolders.push(folderPath); }
   settings: Record<string, unknown> = {};
   setting<T>(key: string, fallback: T) { return (this.settings[key] as T | undefined) ?? fallback; }
   private readonly state = new Map<string, unknown>();
@@ -510,6 +517,75 @@ describe('分支、远程、tag、stash 操作', () => {
     await app.sidebar.receive(branchAction('checkout', 'feature/login'));
     expect((await git.run(['symbolic-ref', '--short', 'HEAD'])).trim()).toBe('develop');
     expect(repo.read('src/app.ts')).toContain('999');
+  });
+
+  describe('分支被 worktree 占用', () => {
+    /** 仓库的 feature/login 被另一个 worktree 占用；folder 是那个 worktree 的目录 */
+    const setupWorktree = async () => {
+      const context = await setup('worktree');
+      return { ...context, folder: `${context.repo.root}-worktree`.replace(/\\/g, '/') };
+    };
+    const currentBranch = (repo: { git(...args: string[]): string }) => repo.git('symbolic-ref', '--short', 'HEAD').trim();
+
+    it('切换时说明被哪个 worktree 占用，确认后打开它的目录', async () => {
+      const { app, host, repo, folder } = await setupWorktree();
+      await app.sidebar.receive(branchAction('checkout', 'feature/login'));
+      expect(host.confirmMessages).toEqual([
+        `Cannot check out feature/login: the branch is in use by a worktree\nWorktree folder: ${folder}`,
+      ]);
+      expect(host.openedFolders).toEqual([folder]);
+      expect(currentBranch(repo)).toBe('main');
+      expect(host.errors).toEqual([]);
+    });
+
+    it('取消则什么都不做', async () => {
+      const { app, host, repo } = await setupWorktree();
+      host.confirmAnswer = false;
+      await app.sidebar.receive(branchAction('checkout', 'feature/login'));
+      expect(host.confirmCount).toBe(1);
+      expect(host.openedFolders).toEqual([]);
+      expect(host.infos).toEqual([]);
+      expect(host.errors).toEqual([]);
+      expect(currentBranch(repo)).toBe('main');
+    });
+
+    it('切换远程分支，而同名的本地分支被占用时，也一样提示', async () => {
+      const { app, host, folder } = await setupWorktree();
+      await app.sidebar.receive(branchAction('checkout', 'origin/feature/login', true));
+      expect(host.confirmMessages[0]).toContain('feature/login: the branch is in use by a worktree');
+      expect(host.openedFolders).toEqual([folder]);
+      expect(host.errors).toEqual([]);
+    });
+
+    it('检出并变基：直接提示被占用，不再先问要不要变基', async () => {
+      const { app, host, repo, folder } = await setupWorktree();
+      const before = repo.git('rev-parse', 'feature/login');
+      await app.sidebar.receive(branchAction('checkoutAndRebase', 'feature/login'));
+      expect(host.confirmMessages).toEqual([
+        `Cannot check out and rebase feature/login: the branch is in use by a worktree\nWorktree folder: ${folder}`,
+      ]);
+      expect(host.openedFolders).toEqual([folder]);
+      expect(repo.git('rev-parse', 'feature/login')).toBe(before);
+      expect(host.errors).toEqual([]);
+    });
+
+    it('worktree 的目录已经被删掉：提示怎么清理，不去打开', async () => {
+      const { app, host, folder } = await setupWorktree();
+      fs.rmSync(folder, { recursive: true, force: true });
+      await app.sidebar.receive(branchAction('checkout', 'feature/login'));
+      expect(host.confirmCount).toBe(0);
+      expect(host.openedFolders).toEqual([]);
+      expect(host.errors).toHaveLength(1);
+      expect(host.errors[0]).toContain(folder);
+      expect(host.errors[0]).toContain('git worktree prune');
+    });
+
+    it('没被占用的分支照常切换', async () => {
+      const { app, host, repo } = await setupWorktree();
+      await app.sidebar.receive(branchAction('checkout', 'develop'));
+      expect(currentBranch(repo)).toBe('develop');
+      expect(host.confirmCount).toBe(0);
+    });
   });
 
   it('检出远程分支会新建跟踪它的本地分支', async () => {
